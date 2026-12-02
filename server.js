@@ -14,7 +14,7 @@ const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase();
 const SECRET = process.env.SESSION_SECRET || 'dev-secret-change-me';
 const MAX_CARS = 250000;
 const WA = (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '');
-const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'pht.m.sultan@gmail.com';
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'tuningstars.club@proton.me';
 const mailLink = (sub = '') => `mailto:${CONTACT_EMAIL}${sub ? '?subject=' + encodeURIComponent(sub) : ''}`;
 const waLink = (t = '') => WA ? `https://wa.me/${WA}${t ? '?text=' + encodeURIComponent(t) : ''}` : '';
 const HOLD_HOURS = 48;
