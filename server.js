@@ -89,13 +89,36 @@ function page(title, body, user, extra = '') {
 }
 const imgUrl = id => `/img/${id}`;
 async function qrSvg(token) { return QRCode.toString(`${BASE}/v/${token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }); }
+const GLY = JSON.parse(fs.readFileSync(path.join(__dirname, 'glyphs.json'), 'utf8'));
+// Text converted to outlines (glyph paths from Liberation Sans Bold Italic, SIL OFL). Falls back to live text for unsupported characters.
+function outline(str, x, y, size, fill, o = {}) {
+  str = String(str); const ls = o.ls || 0;
+  const ok = [...str].every(ch => GLY.g[ch]);
+  const adv = size / GLY.upm;
+  if (!ok) return `<text x="${x}" y="${y}" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-style="italic" font-size="${size}" fill="${fill}"${o.maxW ? ` textLength="${o.maxW}" lengthAdjust="spacingAndGlyphs"` : ''}>${h(str)}</text>`;
+  let w = 0; for (const ch of str) w += GLY.g[ch][0] * adv + ls; w -= ls;
+  let k = adv, l = ls; if (o.maxW && w > o.maxW) { const f = o.maxW / w; k *= f; l *= f; w = o.maxW; }
+  let cx = 0, d = '';
+  for (const ch of str) { const g = GLY.g[ch]; if (g[1]) d += `<path transform="translate(${cx.toFixed(1)} 0) scale(1 -1)" d="${g[1]}"/>`; cx += g[0] + l / k; }
+  return `<g transform="translate(${x} ${y}) scale(${k.toFixed(5)})" fill="${fill}"${o.opacity ? ` opacity="${o.opacity}"` : ''}>${d}</g>`;
+}
 async function stickerSvg(m, forDownload) {
   const u = q1('SELECT name FROM users WHERE id=?', m.user_id);
-  const name = String(m.show_name || (u && u.name) || '').trim().slice(0, 28).toUpperCase();
-  const qr = (await qrSvg(m.token)).replace(/<\?xml[^>]*>/, '').replace('<svg', '<svg x="42" y="52" width="196" height="196"');
-  const fs = name.length > 20 ? 20 : name.length > 14 ? 25 : 30;
-  const dom = BASE.replace(/^https?:\/\//, '');
-  return `<svg xmlns="http://www.w3.org/2000/svg" ${forDownload ? 'width="600" height="300" ' : 'style="width:100%;max-width:480px;height:auto" '}viewBox="0 0 600 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdb4d"/><stop offset="1" stop-color="#c98f00"/></linearGradient></defs><rect width="600" height="300" rx="22" fill="#0b0d12"/><rect x="8" y="8" width="584" height="284" rx="16" fill="none" stroke="url(#g)" stroke-width="3"/><rect x="28" y="38" width="224" height="224" rx="14" fill="#fff"/>${qr}<text x="274" y="70" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" letter-spacing="5" fill="url(#g)">TUNING STARS \u2605</text><text x="274" y="160" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="76" fill="#fff" textLength="280" lengthAdjust="spacingAndGlyphs">${fmtNum(m.number)}</text><line x1="274" y1="182" x2="558" y2="182" stroke="url(#g)" stroke-width="2"/><text x="274" y="224" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${fs}" fill="#f5b700"${name.length > 14 ? ' textLength="296" lengthAdjust="spacingAndGlyphs"' : ''}>${h(name)}</text><text x="274" y="256" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#98a2b8">Scan to verify | ${h(dom)}</text></svg>`;
+  const name = String(m.show_name || (u && u.name) || '').trim().slice(0, 32).toUpperCase().replace(/[^\x20-\x7e]/g, c => c);
+  const qr = (await qrSvg(m.token)).replace(/<\?xml[^>]*>/, '').replace('<svg', '<svg x="44" y="58" width="184" height="184"');
+  const dom = BASE.replace(/^https?:\/\//, '').toUpperCase();
+  const num = fmtNum(m.number);
+  let chk = ''; for (const r of [0, 1]) for (let c = 0; c < 60; c++) if ((r + c) % 2 === 0) chk += `M${c * 10} ${r * 10}h10v10h-10z`;
+  const star = (cx, cy, R) => { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? R * 0.4 : R, a = -Math.PI / 2 + i * Math.PI / 5; p.push((cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="#ffc400"/>`; };
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${forDownload ? 'width="600" height="300" ' : 'style="width:100%;max-width:480px;height:auto" '}viewBox="0 0 600 300"><defs><linearGradient id="tsbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a2a66"/><stop offset="1" stop-color="#04112b"/></linearGradient><linearGradient id="tsgo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".35" stop-color="#e8b923"/><stop offset=".7" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe27a"/></linearGradient><clipPath id="tsc"><rect width="600" height="300" rx="24"/></clipPath></defs>
+<g clip-path="url(#tsc)"><rect width="600" height="300" fill="url(#tsbg)"/><g transform="skewX(-25)"><rect x="170" y="-10" width="46" height="330" fill="#fff"/><rect x="226" y="-10" width="20" height="330" fill="#ff3b1f"/><rect x="256" y="-10" width="8" height="330" fill="#ffc400"/></g><rect width="600" height="20" fill="#0a0a0a"/><rect y="280" width="600" height="20" fill="#0a0a0a"/><path fill="#fff" d="${chk}"/><path fill="#fff" transform="translate(0 280)" d="${chk}"/></g>
+<rect x="3" y="3" width="594" height="294" rx="22" fill="none" stroke="url(#tsgo)" stroke-width="4"/>
+<rect x="30" y="44" width="212" height="212" rx="14" fill="#fff" stroke="#ff3b1f" stroke-width="5"/>${qr}
+${outline('TUNING', 288, 78, 20, '#fff', { ls: 5 })}${outline('STARS', 412, 78, 20, '#ffc400', { ls: 5 })}${star(560, 70, 13)}
+${outline(num, 284, 174, 62, '#ff3b1f', { maxW: 262 })}${outline(num, 280, 170, 62, '#fff', { maxW: 262 })}
+<g transform="skewX(-20)"><rect x="330" y="194" width="270" height="40" fill="#ffc400"/></g>
+${outline(name, 292, 222, 22, '#0a1a3a', { maxW: 208 })}
+${outline('SCAN TO VERIFY', 290, 256, 11, '#cfd8ea', { ls: 3 })}</svg>`;
 }
 async function stickerHtml(m) { return await stickerSvg(m, false); }
 function carTitle(m) { return [m.year, m.make, m.model].filter(Boolean).join(' ') || 'Car (details pending)'; }
