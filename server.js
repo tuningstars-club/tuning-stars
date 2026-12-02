@@ -331,21 +331,22 @@ function activate(memberId, method, ref) {
   const now = new Date(); const iso = now.toISOString(); const was = m.status === 'active';
   const base = was && m.expires_at && m.expires_at > iso ? new Date(m.expires_at) : now;
   run(`UPDATE members SET status='active', paid_at=?, pay_method=?, hold_until=NULL, expires_at=?, fulfil=CASE WHEN ?=1 THEN fulfil ELSE coalesce(fulfil,'paid') END WHERE id=?`, was && m.paid_at ? m.paid_at : iso, method, addYear(base), was ? 1 : 0, memberId);
-  const ro = q1(`SELECT discount_pct FROM orders WHERE member_id=? AND status='pending' AND kind='renewal' ORDER BY id DESC LIMIT 1`, memberId);
-  if (ro && ro.discount_pct > 0) run('UPDATE members SET ref_used=coalesce(ref_used,0)+? WHERE id=?', ro.discount_pct, memberId);
-  run(`UPDATE orders SET status='paid', method=?, ref=? WHERE member_id=? AND status='pending'`, method, ref || null, memberId);
+    run(`UPDATE orders SET status='paid', method=?, ref=? WHERE member_id=? AND status='pending'`, method, ref || null, memberId);
 }
 
-// ---- referral: each paying invitee = 0.25% off the referrer's next renewal (cap 50%) ----
+// ---- referral: tiered: 1% each for invitees 1-50, then halving every 50 (cap REF_CAP_PCT, default 75) the referrer's next renewal (cap 50%) ----
 const digits = p => (p || '').replace(/\D/g, '');
 function refCode(m) { if (m.ref_code) return m.ref_code; for (;;) { const cd = crypto.randomBytes(5).toString('base64url').replace(/[-_]/g, 'x').slice(0, 7).toUpperCase(); try { run('UPDATE members SET ref_code=? WHERE id=?', cd, m.id); m.ref_code = cd; return cd; } catch (e) { /* collision, retry */ } } }
+const REF_CAP = Number(process.env.REF_CAP_PCT || 75); // overall cap on the referral discount, in percent (single config value)
+function refPctFor(n) { let pct = 0, rate = 1, left = n; while (left > 0 && rate > 0.001) { const k = Math.min(50, left); pct += k * rate; left -= k; rate /= 2; } return Math.min(REF_CAP, Math.round(pct * 1000) / 1000); } // 1-50: 1% each, 51-100: 0.5%, 101-150: 0.25%, halving every 50
 function refStats(m) {
   const me = q1('SELECT phone FROM users WHERE id=?', m.user_id) || {};
-  const rows = q(`SELECT DISTINCT u.phone FROM users u JOIN members x ON x.user_id=u.id WHERE u.referred_by=? AND x.paid_at IS NOT NULL AND x.id<>?`, m.user_id, m.id);
+  let from = m.paid_at || '0'; if (m.expires_at) { const d = new Date(m.expires_at); d.setUTCFullYear(d.getUTCFullYear() - 1); from = d.toISOString(); } // current membership year only
+  const rows = q(`SELECT DISTINCT u.phone FROM users u JOIN members x ON x.user_id=u.id WHERE u.referred_by=? AND x.paid_at IS NOT NULL AND x.paid_at>=? AND x.id<>?`, m.user_id, from, m.id);
   const paid = new Set(rows.map(r => digits(r.phone)).filter(p => p && p !== digits(me.phone))).size; // one count per distinct paying person
-  const used = m.ref_used || 0; const q4 = Math.max(0, Math.min(200, paid - used)); return { paid, used, q4, pct: q4 / 4 }; // stored in quarter-percent units
+  return { paid, pct: refPctFor(paid) };
 }
-const renewCost = (m) => { const { pct, q4 } = refStats(m); return { pct, q4, amount: Math.round(renewalPrice() * (100 - pct)) / 100 }; };
+const renewCost = (m) => { const { pct } = refStats(m); return { pct, amount: Math.round(renewalPrice() * (100 - pct)) / 100 }; };
 // ---------- routes ----------
 const routes = [];
 const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
@@ -529,7 +530,7 @@ route('GET', '/me', async (c) => {
   const vst = u2.verified ? '<span class="pill ok">Verified</span> The club checked your photo. Your public page shows the Verified badge.' : u2.verify_status === 'pending' ? '<span class="pill">Waiting for review</span> The club has your photo and will check it. Until then the sticker cannot be activated.' : u2.verify_status === 'rejected' ? '<span class="pill bad">Not accepted</span> Please upload a new photo where your face and your car are both clearly visible.' : '<span class="pill">Not done</span> Upload a photo of you next to your car.';
   const fl = m.status !== 'active' ? 'Your sticker is made after your membership is paid and your verification is done.' : m.fulfil === 'shipped' ? '<span class="pill ok">Shipped</span>' + (m.track ? ' ' + h(m.track) : '') : m.fulfil === 'printed' ? '<span class="pill ok">Printed</span> It will be posted soon.' : m.fulfil === 'paid' ? '<span class="pill">Paid</span> Waiting to be printed.' : '';
   const rcs = renewCost(m), rst = refStats(m), rlink = BASE + '/r/' + refCode(m);
-  const refCard = m.status === 'active' ? `<div class="card"><h2>Invite friends</h2><p>Each friend you bring who joins and pays gives you 0.25% off your next renewal, up to 50%. It is automatic and gives no rating points.</p><p><input id="rl" readonly value="${h(rlink)}"></p><p><button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('rl').value)">Copy my invite link</button></p><table><tr><th>Friends who paid</th><td><b>${rst.paid}</b></td></tr><tr><th>Discount on your next renewal</th><td><b>${rst.pct}%</b></td></tr></table></div>` : '';
+  const refCard = m.status === 'active' ? `<div class="card"><h2>Invite friends</h2><p>Each friend you bring who joins and pays earns you a discount on your next renewal. Friends 1 to 50 give 1% each, friends 51 to 100 give 0.5% each, then the reward halves every 50 friends. The maximum discount is 75%. Only friends who joined during your current membership year count. It is automatic and gives no rating points.</p><p><input id="rl" readonly value="${h(rlink)}"></p><p><button type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('rl').value)">Copy my invite link</button></p><table><tr><th>Friends who paid</th><td><b>${rst.paid}</b></td></tr><tr><th>Discount on your next renewal</th><td><b>${rst.pct}%</b></td></tr></table></div>` : '';
   const extraCards = refCard + `${m.status === 'active' ? `<div class="card"><h2>Renewal</h2><p>${m.expires_at ? (isExpired(m) ? '<span class="pill bad">Expired</span> on ' : 'Valid until <b>') + h(m.expires_at.slice(0, 10)) + (isExpired(m) ? '' : '</b>') : ''}. Renewal is US$${renewalPrice()} per year.</p>${pend ? `<p><span class="pill">Renewal requested</span> US$${pend.amount}. The club confirms your payment by hand, then your year is extended. Contact the club to pay.</p>` : soon ? `<form method="post" action="/me/renew"><button>Renew for one more year (US$${rcs.amount})</button></form>` : '<p class="mut">You can renew when less than 60 days are left.</p>'}</div>` : ''}
 <div class="card"><h2>Verification</h2><p>${vst}</p>${u2.hv && u2.verify_status !== 'verified' ? '<p><img src="/me/verifyphoto" style="width:140px;height:90px;object-fit:cover;border-radius:8px"></p>' : ''}<p class="mut">Private: only the club admin sees this photo. We never ask for a driving licence.</p>${u2.verified ? '' : '<input type="file" accept="image/*" id="vff"><button type="button" class="alt" onclick="upvf()">Upload verification photo</button>'}<script>async function upvf(){const f=document.getElementById('vff').files[0];if(!f)return alert('Choose a photo first');const i=new Image();i.onload=async()=>{const s=Math.min(1,1000/Math.max(i.width,i.height));const cv=document.createElement('canvas');cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);const r=await fetch('/api/verifyphoto',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:cv.toDataURL('image/jpeg',0.8)})});if(r.ok)location.reload();else alert('Upload failed')};i.src=URL.createObjectURL(f)}</script></div>`;
   const c2 = c.url.searchParams.get('paid') === 'check' ? msg('If you just paid, the club confirms it and activates your number. This can take a short while.') : '';
@@ -811,7 +812,7 @@ route('POST', '/admin/verify/:uid', async (c) => {
 });
 route('POST', '/me/renew', async (c) => {
   if (!need(c)) return; const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
-  if (m && m.status === 'active' && !q1(`SELECT 1 FROM orders WHERE member_id=? AND status='pending' AND kind='renewal'`, m.id)) { const rc = renewCost(m); const r = run(`INSERT INTO orders(member_id,amount,kind,discount_pct) VALUES(?,?,'renewal',?)`, m.id, rc.amount, rc.q4); if (rc.amount === 0) activate(m.id, 'referral', 'free renewal'); }
+  if (m && m.status === 'active' && !q1(`SELECT 1 FROM orders WHERE member_id=? AND status='pending' AND kind='renewal'`, m.id)) { const rc = renewCost(m); const r = run(`INSERT INTO orders(member_id,amount,kind,discount_pct) VALUES(?,?,'renewal',?)`, m.id, rc.amount, rc.pct); if (rc.amount === 0) activate(m.id, 'referral', 'free renewal'); }
   redirect(c.res, '/me');
 });
 route('POST', '/me/ship', async (c) => {
