@@ -83,7 +83,7 @@ const T = {
   'Your car. Your number.': { ar: 'سيارتك. رقمك.', fr: 'Votre voiture. Votre numéro.' },
   'home_intro': { ar: 'ملصق مرقّم للزجاج الخلفي لسيارتك، محدود بـ %N سيارة. لكل ملصق رمز QR خاص يمكن لأي شخص مسحه للتأكد أنه أصلي. السيارات المعدّلة تُقيَّم وتُرتَّب عبر مراجعة Tuning Stars بالذكاء الاصطناعي.', fr: 'Un autocollant numéroté pour la lunette arrière de votre voiture, limité à %N voitures. Chaque autocollant a son propre QR code que tout le monde peut scanner pour vérifier son authenticité. Les voitures modifiées sont notées et classées par la revue IA de Tuning Stars.' },
   'Pick your number': { ar: 'اختر رقمك', fr: 'Choisissez votre numéro' }, 'See the ranking': { ar: 'شاهد الترتيب', fr: 'Voir le classement' },
-  'price_card': { ar: 'العضوية القياسية %S دولار في السنة الأولى . الأرقام 11 إلى 100: %A دولار. أرقام الحظ 50 دولار، الأنماط 25 دولار. الأرقام 1 إلى 10 مميزة (%P دولار). التجديد %R دولار سنوياً.', fr: 'Adhésion standard %S US$ la première année. Numéros 11 à 100 : %A US$. Chanceux 50 US$, motifs 25 US$. Numéros 1 à 10 premium (%P US$). Renouvellement %R US$ par an.' },
+  'price_card': { ar: 'العضوية القياسية %S دولار في السنة الأولى . الأرقام 11 إلى 100: %A دولار. أرقام الحظ 50 دولار، الأنماط 25 دولار. الأرقام 1 إلى 10 مميزة: من %PF إلى %PT دولار. التجديد %R دولار سنوياً.', fr: 'Adhésion standard %S US$ la première année. Numéros 11 à 100 : %A US$. Chanceux 50 US$, motifs 25 US$. Numéros 1 à 10 premium : de %PF à %PT US$. Renouvellement %R US$ par an.' },
   'active members so far. Each number belongs to one car only.': { ar: 'عضو نشط حتى الآن. كل رقم يخص سيارة واحدة فقط.', fr: 'membres actifs pour l\'instant. Chaque numéro appartient à une seule voiture.' },
   'Fake-proof': { ar: 'مقاوم للتزوير', fr: 'Anti-faux' }, 'fake_text': { ar: 'امسح رمز QR على الملصق. الملصق الأصلي يفتح صفحة فيها الرقم والسيارة. أي شيء آخر غير موثّق. يمكنك الإبلاغ عن المزوّر من هناك.', fr: 'Scannez le QR code sur l\'autocollant. Un vrai autocollant ouvre une page avec le numéro et la voiture. Tout le reste n\'est pas vérifié. Vous pouvez signaler un faux depuis cette page.' },
   'How it works': { ar: 'كيف يعمل', fr: 'Comment ça marche' },
@@ -134,7 +134,7 @@ const ic = n => `<svg class="ic" viewBox="0 0 24 24" width="22" height="22" fill
 const tr = s => { const l = L(); return l !== 'en' && T[s] && T[s][l] ? T[s][l] : s; };
 const EN = {
   home_intro: 'A numbered sticker for the rear window of your car, limited to %N cars. Every sticker has its own QR code that anyone can scan to check it is genuine. Modified cars are scored by the Tuning Stars AI review and ranked.',
-  price_card: 'Standard membership US$%S for the first year. Numbers 11-100: US$%A. Lucky US$50, Pattern US$25. Numbers 1-10 are premium (US$%P). Renewal US$%R per year.',
+  price_card: 'Standard membership US$%S for the first year. Numbers 11-100: US$%A. Lucky US$50, Pattern US$25. Numbers 1-10 are premium: US$%PF to US$%PT. Renewal US$%R per year.',
   fake_text: 'Scan the QR on the sticker. Genuine stickers open a page with the number and the car. Anything else is not verified. You can report fakes there.',
   how1: 'Create an account (with your photo, your car photo and a photo of you next to your car) and pick an available number.', how2: 'The club checks your verification photo and gives you the "Verified" badge.', how3: 'Pay the membership. Your number and QR code are activated.', how4: 'The AI review scores your car and each modification. The best cars rise on the leaderboard.',
   footer: 'Tuning Stars is a community sticker club. Ratings come from the Tuning Stars AI review of the photos and descriptions members upload, run in batches, not instantly.',
@@ -162,9 +162,10 @@ function buildPatterns() {
 }
 const PATTERN = buildPatterns();
 const AUCTION_START = +process.env.PREMIUM_PRICE || 5000;
-const startBid = n => { const r = q1('SELECT start_bid FROM auction_cfg WHERE number=?', n); return r ? r.start_bid : AUCTION_START; };
+const TIER1_PRICES = { 1: 100000, 2: 70000, 3: 50000, 4: 30000, 5: 20000, 6: 10000, 7: 5000, 8: 5000, 9: 5000, 10: 5000 };
+const startBid = n => { const r = q1('SELECT start_bid FROM auction_cfg WHERE number=?', n); return r ? r.start_bid : (TIER1_PRICES[n] || AUCTION_START); };
 function tierOf(n) { return TIER1.has(n) ? { name: 'Premium', price: startBid(n) } : (n >= 11 && n <= 100) ? { name: 'Special', price: tier2Price() } : LUCKY.has(n) ? { name: 'Lucky', price: 50 } : PATTERN.has(n) ? { name: 'Pattern', price: 25 } : { name: 'Standard', price: stdPrice() }; }
-const fmtNum = n => '#' + String(n).padStart(6, '0');
+const fmtNum = n => '#' + n;
 function numState(n) {
   const m = q1('SELECT * FROM members WHERE number=?', n);
   if (!m) return TIER1.has(n) ? 'auction' : 'free';
@@ -435,7 +436,7 @@ route('GET', '/', async (c) => {
   html(c.res, page('Home', `<h1>${tr('Your car. Your number.')} <span class="num">Tuning Stars</span> &#9733;</h1>
 <p class="mut" style="font-size:18px">${t2('home_intro', { N: MAX_CARS.toLocaleString() })}</p>
 <p><a class="btn" href="/numbers">${tr('Pick your number')}</a> <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a> <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p>
-<div class="grid"><div class="card"><h2>US$${stdPrice()}</h2><p class="mut">${t2('price_card', { S: stdPrice(), A: tier2Price(), P: AUCTION_START.toLocaleString(), R: renewalPrice() })}</p></div>
+<div class="grid"><div class="card"><h2>US$${stdPrice()}</h2><p class="mut">${t2('price_card', { S: stdPrice(), A: tier2Price(), PF: '5,000', PT: '100,000', R: renewalPrice() })}</p></div>
 <div class="card"><h2>${active.toLocaleString()} / ${MAX_CARS.toLocaleString()}</h2><p class="mut">${tr('active members so far. Each number belongs to one car only.')}</p></div>
 <div class="card"><h2>${tr('Fake-proof')}</h2><p class="mut">${t2('fake_text')}</p></div></div>
 <h2>${tr('How it works')}</h2><ol><li>${t2('how1')}</li><li>${t2('how2')}</li><li>${t2('how3')}</li><li>${t2('how4')}</li></ol>
@@ -461,7 +462,7 @@ function auctionAdmin(c) {
     const taken = numState(n) === 'taken'; const bs = q('SELECT * FROM bids WHERE number=? ORDER BY amount DESC, id', n);
     return `<tr><td class="num">${fmtNum(n)}<br>${taken ? '<span class="pill bad">sold</span>' : '<span class="pill ok">open</span>'}</td><td><form method="post" action="/admin/startbid" style="display:flex;gap:6px"><input type="hidden" name="number" value="${n}"><input name="amount" type="number" min="1" value="${startBid(n)}" style="width:110px;margin:0"><button class="alt">Set price</button></form></td><td>${bs.map(b => `<div style="border-top:1px solid var(--line);padding:6px 0">${h(b.name)} (${h(b.email)}${b.contact ? ', ' + h(b.contact) : ''}) US$${b.amount.toLocaleString()} <span class="mut">${h((b.created || '').slice(0, 16))} ${h(b.status)}</span>${taken || b.status === 'awarded' ? '' : `<form method="post" action="/admin/award" style="display:flex;gap:6px;margin-top:4px"><input type="hidden" name="bid" value="${b.id}"><input name="ref" placeholder="payment ref (after payment)" required style="margin:0"><button>Assign number (payment received)</button></form>`}</div>`).join('') || '<span class="mut">No requests</span>'}</td></tr>`;
   }).join('');
-  return `<div class="card"><h2>Premium numbers 1-10</h2>${err ? msg(err, true) : ''}<p class="mut">Default price US$${AUCTION_START.toLocaleString()} (env PREMIUM_PRICE), change per number below. Reply to the requester by email, receive payment yourself, then press Assign. The buyer must already have a normal account with the same email as the request (ask them to sign up first). Assigning makes the number theirs and active.</p><table><tr><th>No.</th><th>Price (US$)</th><th>Reservation requests</th></tr>${rows}</table></div>`;
+  return `<div class="card"><h2>Premium numbers 1-10</h2>${err ? msg(err, true) : ''}<p class="mut">Each number has its own default price, shown below; you can change it per number. Reply to the requester by email, receive payment yourself, then press Assign. The buyer must already have a normal account with the same email as the request (ask them to sign up first). Assigning makes the number theirs and active.</p><table><tr><th>No.</th><th>Price (US$)</th><th>Reservation requests</th></tr>${rows}</table></div>`;
 }
 route('POST', '/admin/startbid', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); const n = parseInt(f.number, 10), a = parseInt(f.amount, 10);
@@ -898,7 +899,7 @@ route('GET', '/admin/print', async (c) => {
   if (!isAdmin(c.user)) return html(c.res, page('Admin', '<h1>Not allowed</h1>', c.user), 403);
   const rows = printRows(); const todo = rows.filter(r => r.fulfil === 'paid').length;
   html(c.res, page('Print queue', `<h1>Print queue</h1><p class="mut">Paid and verified members only. ${todo} waiting to be printed.</p><p><a class="btn" href="/admin/print/sheet">Open print sheet (waiting stickers)</a> <a class="btn alt" href="/admin/print.csv">Download CSV (all)</a> <a class="btn alt" href="/admin">Back to admin</a></p>
-<div class="card"><table><tr><th>No.</th><th>Name and ship to</th><th>Sticker</th><th>Status</th></tr>${rows.map(r => `<tr><td class="num">${fmtNum(r.number)}</td><td>${h(r.uname)}<br>${h(r.phone)}<br>${r.ship_addr ? h(r.ship_addr) + '<br>' + h(r.ship_city) + ' ' + h(r.ship_zip) + '<br>' + h(r.ucountry || r.country) : '<span class="pill bad">address missing</span>'}</td><td><a href="/sticker/${r.token}.svg" download="sticker-${String(r.number).padStart(6, '0')}.svg">SVG print file</a></td><td><form method="post" action="/admin/fulfil/${r.id}" style="display:flex;gap:6px;flex-wrap:wrap"><select name="status" style="width:auto;margin:0">${['paid', 'printed', 'shipped'].map(s => `<option${r.fulfil === s ? ' selected' : ''}>${s}</option>`).join('')}</select><input name="track" placeholder="tracking note" value="${h(r.track)}" style="width:150px;margin:0"><button>Save</button></form></td></tr>`).join('') || '<tr><td>No paid and verified members yet.</td></tr>'}</table></div>`, c.user));
+<div class="card"><table><tr><th>No.</th><th>Name and ship to</th><th>Sticker</th><th>Status</th></tr>${rows.map(r => `<tr><td class="num">${fmtNum(r.number)}</td><td>${h(r.uname)}<br>${h(r.phone)}<br>${r.ship_addr ? h(r.ship_addr) + '<br>' + h(r.ship_city) + ' ' + h(r.ship_zip) + '<br>' + h(r.ucountry || r.country) : '<span class="pill bad">address missing</span>'}</td><td><a href="/sticker/${r.token}.svg" download="sticker-${r.number}.svg">SVG print file</a></td><td><form method="post" action="/admin/fulfil/${r.id}" style="display:flex;gap:6px;flex-wrap:wrap"><select name="status" style="width:auto;margin:0">${['paid', 'printed', 'shipped'].map(s => `<option${r.fulfil === s ? ' selected' : ''}>${s}</option>`).join('')}</select><input name="track" placeholder="tracking note" value="${h(r.track)}" style="width:150px;margin:0"><button>Save</button></form></td></tr>`).join('') || '<tr><td>No paid and verified members yet.</td></tr>'}</table></div>`, c.user));
 });
 route('GET', '/admin/print.csv', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
