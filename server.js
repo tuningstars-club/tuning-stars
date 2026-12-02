@@ -79,7 +79,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 .sticker{display:flex;gap:16px;align-items:center;background:#fff;color:#111;border-radius:14px;padding:14px;max-width:380px}.sticker svg{width:120px;height:120px}.sticker .n{font-size:34px;font-weight:900;letter-spacing:1px}`;
 function page(title, body, user, extra = '') {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)} - Tuning Stars</title><style>${CSS}</style></head><body>
-<header><a class="logo" href="/">TUNING <b>STARS</b> &#9733;</a><nav><a href="/numbers">Pick a number</a><a href="/leaderboard">Leaderboard</a><a href="/verify">Verify a sticker</a>${user ? `<a href="/me">My car</a>${isAdmin(user) ? '<a href="/admin">Admin</a>' : ''}<a href="/logout">Log out</a>` : '<a href="/login">Log in</a><a class="btn" href="/signup">Join</a>'}</nav></header>
+<header><a class="logo" href="/">TUNING <b>STARS</b> &#9733;</a><nav><a href="/numbers">Pick a number</a><a href="/leaderboard">Leaderboard</a><a href="/verify">Verify a sticker</a>${user ? `<a href="/me">My car</a>${isAdmin(user) ? '<a href="/admin">Admin</a>' : ''}<a href="/password">Password</a><a href="/logout">Log out</a>` : '<a href="/login">Log in</a><a class="btn" href="/signup">Join</a>'}</nav></header>
 <main>${body}</main><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">Tuning Stars is a community sticker club. Ratings come from the Tuning Stars AI review of the photos and descriptions members upload, run in batches, not instantly.</footer>${extra}</body></html>`;
 }
 const imgUrl = id => `/img/${id}`;
@@ -286,6 +286,15 @@ route('POST', '/me/rate', async (c) => {
   if (!need(c)) return; const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id); if (!m) return redirect(c.res, '/me');
   if (!throttle('rate' + m.id, 6, 3600e3)) return html(c.res, page('Slow down', '<h1>Too many rating requests</h1><p>Try again in an hour.</p>', c.user), 429);
   await rateMember(m.id, true); redirect(c.res, '/me');
+});
+const pwForm = (e = '', ok = false) => `<h1>Change password</h1>${msg(e, !ok)}<form method="post" class="card"><label>Current password</label><input name="old" type="password" required><label>New password (min 8 characters)</label><input name="new" type="password" minlength="8" required><button>Change password</button></form>`;
+route('GET', '/password', async (c) => { if (!need(c)) return; html(c.res, page('Password', pwForm(), c.user)); });
+route('POST', '/password', async (c) => {
+  if (!need(c)) return; const f = await form(c.req); const u = q1('SELECT * FROM users WHERE id=?', c.user.id);
+  if (!u || !checkPw(f.old || '', u.pass)) return html(c.res, page('Password', pwForm('Current password is wrong.'), c.user), 400);
+  if ((f.new || '').length < 8) return html(c.res, page('Password', pwForm('New password needs 8+ characters.'), c.user), 400);
+  run('UPDATE users SET pass=? WHERE id=?', hashPw(f.new), c.user.id);
+  html(c.res, page('Password', pwForm('Password changed.', true), c.user));
 });
 route('POST', '/me/delete', async (c) => {
   if (!need(c)) return; const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
