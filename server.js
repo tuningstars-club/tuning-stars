@@ -166,7 +166,7 @@ const PATTERN = buildPatterns();
 // Very special numbers: one editable config. Repeated digits (22, 33 ... 99, 222, 5555, ... up to MAX_CARS) plus the hand-picked extras below. The ones-chain (11, 111, ...) stays premium with its own prices.
 const vsPrice = () => getSet('vs_price', 1000);
 const VS_EXTRA = [100, 1000, 777, 1234, 786];
-const VS = (() => { const s = new Set(VS_EXTRA); for (let d = 2; d <= 9; d++) { let v = 0; for (let len = 2; len <= 6; len++) { v = v * 10 + d; if (v > MAX_CARS) break; s.add(v); } } for (const n of s) if (PREMIUM.has(n)) s.delete(n); return s; })();
+const VS = (() => { const s = new Set(VS_EXTRA); for (let d = 2; d <= 9; d++) { let v = d; for (let len = 2; len <= 6; len++) { v = v * 10 + d; if (v > MAX_CARS) break; s.add(v); } } for (const n of s) if (PREMIUM.has(n)) s.delete(n); return s; })();
 const AUCTION_START = +process.env.PREMIUM_PRICE || 5000;
 const TIER1_PRICES = { 1: 100000, 11: 70000, 111: 50000, 1111: 30000, 11111: 20000, 111111: 10000 }; // premium numbers not listed here (2 to 10) fall back to AUCTION_START
 const startBid = n => { const r = q1('SELECT start_bid FROM auction_cfg WHERE number=?', n); return r ? r.start_bid : (TIER1_PRICES[n] || AUCTION_START); };
@@ -470,7 +470,24 @@ route('GET', '/numbers', async (c) => {
   }
   const list = (set, name, price) => `<div class="card"><h2>${name} <span class="mut">US$${price}</span></h2>${[...set].filter(x => x > 100 && !PREMIUM.has(x) && !VS.has(x)).sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'free' ? 'ok' : 'bad'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}</a>`).join(' ')}</div>`;
   html(c.res, page('Numbers', `<h1>${tr('Pick your number')}</h1><form method="get"><label>Number (1 - ${MAX_CARS.toLocaleString()})</label><input name="n" type="number" min="1" max="${MAX_CARS}" value="${isNaN(n) ? '' : n}" required><button>${tr('Check availability')}</button></form>${res}
-<p class="notice">Green = available. Red = taken or being paid for right now. Any number not in the lists below is Standard, US$${stdPrice()}.</p>${auctionList()}<div class="card"><h2>Special numbers 11-100 <span class="mut">US$${tier2Price()}</span></h2><p class="mut">Every number from 12 to 100 is in this higher price tier, except #11 (premium) and the very special numbers below. Type any of them above to check it.</p></div><div class="card"><h2>Very special numbers <span class="mut">US$${vsPrice().toLocaleString()}</span></h2><p class="mut">Repeated digits (22, 33 ... 99, 222, 5555 and so on) plus 100, 1000, 777, 1234 and 786.</p><p>${[...VS].sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'free' ? 'ok' : 'bad'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}</a>`).join(' ')}</p></div>${list(LUCKY, 'Lucky numbers', 50)}${list(PATTERN, 'Pattern numbers', 25)}`, c.user));
+<p class="notice">Green = available. Red = taken or being paid for right now. Any number not in the lists below is Standard, US$${stdPrice()}.</p>${auctionList()}<div class="card"><h2>Special numbers 11-100 <span class="mut">US$${tier2Price()}</span></h2><p class="mut">Every number from 12 to 100 is in this higher price tier, except #11 (premium) and the very special numbers below. Type any of them above to check it.</p></div><div class="card"><h2>Very special numbers <span class="mut">US$${vsPrice().toLocaleString()}</span></h2><p class="mut">Repeated digits (22, 33 ... 99, 222, 5555 and so on) plus 100, 1000, 777, 1234 and 786.</p><p>${[...VS].sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'free' ? 'ok' : 'bad'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}</a>`).join(' ')}</p></div>${list(LUCKY, 'Lucky numbers', 50)}${list(PATTERN, 'Pattern numbers', 25)}<div class="card"><h2>Standard numbers <span class="mut">US$${stdPrice()}/year</span></h2><p class="mut">Every number not listed above is Standard. Type any number in the box above to check it, or browse all of them.</p><p><a class="btn alt" href="/numbers/all">Browse all numbers 1 - ${MAX_CARS.toLocaleString()}</a></p></div>`, c.user));
+});
+route('GET', '/numbers/all', async (c) => {
+  sweepHolds();
+  const qp = c.url.searchParams;
+  const PER = 200, pages = Math.ceil(MAX_CARS / PER);
+  const jump = parseInt(qp.get('n'), 10);
+  let pg = Math.max(1, parseInt(qp.get('page'), 10) || 1);
+  if (jump >= 1 && jump <= MAX_CARS) pg = Math.ceil(jump / PER);
+  if (pg > pages) pg = pages;
+  const openOnly = qp.get('open') === '1';
+  const lo = (pg - 1) * PER + 1, hi = Math.min(MAX_CARS, pg * PER);
+  const now = new Date().toISOString();
+  const takenSet = new Set(q('SELECT number, status, hold_until FROM members WHERE number BETWEEN ? AND ?', lo, hi).filter(m => m.status === 'active' || (m.hold_until && m.hold_until > now)).map(m => m.number));
+  const pills = [];
+  for (let n = lo; n <= hi; n++) { const taken = takenSet.has(n); if (openOnly && taken) continue; const t = tierOf(n); pills.push(`<a class="pill ${taken ? 'bad' : 'ok'}" href="/numbers?n=${n}" style="margin:2px;text-decoration:none"${n === jump ? ' id="jump"' : ''}>${n} &middot; $${t.price.toLocaleString()}${taken ? ' sold' : ''}</a>`); }
+  const nav = p2 => `/numbers/all?page=${p2}${openOnly ? '&open=1' : ''}`;
+  html(c.res, page('All numbers', `<h1>All numbers</h1><div class="card"><form method="get" style="display:flex;gap:8px;align-items:end;flex-wrap:wrap"><div><label>Jump to number</label><input name="n" type="number" min="1" max="${MAX_CARS}" value="${isNaN(jump) ? '' : jump}" style="margin:0"></div>${openOnly ? '<input type="hidden" name="open" value="1">' : ''}<button class="alt">Go</button> <a class="btn alt" href="/numbers/all?open=1${isNaN(jump) ? '' : '&n=' + jump}">Available only</a>${openOnly ? ' <a class="btn alt" href="/numbers/all">Show all</a>' : ''}</form><p class="mut">Green = available. Red = taken or being paid for. Tap a number to see it and take it. Prices are US$ (premium fixed, others per year).</p><p>${pills.join(' ') || '<span class="mut">No available numbers on this page.</span>'}</p><p>${pg > 1 ? `<a class="btn alt" href="${nav(pg - 1)}">&larr; Previous</a> ` : ''}<span class="mut">Page ${pg.toLocaleString()} of ${pages.toLocaleString()}</span>${pg < pages ? ` <a class="btn alt" href="${nav(pg + 1)}">Next &rarr;</a>` : ''}</p></div><p><a class="btn" href="/numbers">Back to pick a number</a></p>`, c.user));
 });
 route('GET', '/r/:code', async (c) => {
   const m = q1(`SELECT 1 FROM members WHERE ref_code=? AND status='active'`, c.p.code.toUpperCase());
