@@ -1053,13 +1053,13 @@ ${auctionAdmin(c)}
 route('POST', '/admin/paid/:id', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); const m = q1('SELECT * FROM members WHERE id=?', +c.p.id); if (!m) return redirect(c.res, '/admin'); const u = q1('SELECT verified FROM users WHERE id=?', m.user_id); if (m.status !== 'active' && !(u && u.verified)) return redirect(c.res, '/admin?perr=' + encodeURIComponent('Verify this member first (check the verification photo), then mark as paid.')); activate(+c.p.id, 'manual', (f.ref || '').slice(0, 80)); redirect(c.res, '/admin'); });
 route('POST', '/admin/rate/:id', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } await rateMember(+c.p.id, true); redirect(c.res, '/admin'); });
 route('POST', '/admin/adjust/:id', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
-  const pts = Math.round((+c.form.points || 0) * 10) / 10; if (!pts) return redirect(c.res, '/admin/customer/' + c.p.id);
-  run('INSERT INTO adjustments(member_id,mod_id,points,reason,admin) VALUES(?,NULL,?,?,?)', +c.p.id, pts, String(c.form.reason || '').slice(0, 200), c.user.email || 'admin');
+  const f = await form(c.req); const pts = Math.round((+f.points || 0) * 10) / 10; if (!pts) return redirect(c.res, '/admin/customer/' + c.p.id);
+  run('INSERT INTO adjustments(member_id,mod_id,points,reason,admin) VALUES(?,NULL,?,?,?)', +c.p.id, pts, String(f.reason || '').slice(0, 200), c.user.email || 'admin');
   recomputeTotal(+c.p.id); redirect(c.res, '/admin/customer/' + c.p.id); });
 route('POST', '/admin/mod/adjust/:id', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
   const md = q1('SELECT * FROM mods WHERE id=?', +c.p.id); if (!md) return redirect(c.res, '/admin');
-  const sc2 = Math.max(0, Math.min(100, Math.round(+c.form.score || 0)));
-  run('INSERT INTO adjustments(member_id,mod_id,points,reason,admin) VALUES(?,?,?,?,?)', md.member_id, md.id, sc2, String(c.form.reason || '').slice(0, 200), c.user.email || 'admin');
+  const f2 = await form(c.req); const sc2 = Math.max(0, Math.min(100, Math.round(+f2.score || 0)));
+  run('INSERT INTO adjustments(member_id,mod_id,points,reason,admin) VALUES(?,?,?,?,?)', md.member_id, md.id, sc2, String(f2.reason || '').slice(0, 200), c.user.email || 'admin');
   applyModOverrides(md.member_id); recomputeTotal(md.member_id); redirect(c.res, '/admin/customer/' + md.member_id); });
 route('POST', '/admin/suspend/:id', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); const days = Math.max(1, Math.min(365, parseInt(f.days, 10) || 30));
