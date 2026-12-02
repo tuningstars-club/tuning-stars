@@ -12,7 +12,11 @@ const DATA = process.env.DATA_DIR || path.join(__dirname, 'data');
 const BASE = (process.env.BASE_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
 const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || '').toLowerCase();
 const SECRET = process.env.SESSION_SECRET || 'dev-secret-change-me';
-const MAX_CARS = 100000;
+const MAX_CARS = 250000;
+const WA = (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '');
+const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'pht.m.sultan@gmail.com';
+const mailLink = (sub = '') => `mailto:${CONTACT_EMAIL}${sub ? '?subject=' + encodeURIComponent(sub) : ''}`;
+const waLink = (t = '') => WA ? `https://wa.me/${WA}${t ? '?text=' + encodeURIComponent(t) : ''}` : '';
 const HOLD_HOURS = 48;
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'app.db'));
@@ -24,6 +28,7 @@ CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY, user_id INTEGER UNIQU
 CREATE TABLE IF NOT EXISTS mods(id INTEGER PRIMARY KEY, member_id INTEGER, title TEXT, description TEXT, category TEXT, score INTEGER, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY, member_id INTEGER, mod_id INTEGER, mime TEXT, data BLOB, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS ratings(member_id INTEGER PRIMARY KEY, overall INTEGER, summary TEXT, source TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS resets(hash TEXT PRIMARY KEY, user_id INTEGER, expires TEXT);
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, number INTEGER, member_id INTEGER, message TEXT, contact TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, member_id INTEGER, amount INTEGER, currency TEXT DEFAULT 'USD', status TEXT DEFAULT 'pending', method TEXT, ref TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 `);
@@ -42,7 +47,7 @@ function buildPatterns() {
 }
 const PATTERN = buildPatterns();
 function tierOf(n) { return TIER1.has(n) ? { name: 'Platinum', price: 100 } : LUCKY.has(n) ? { name: 'Lucky', price: 50 } : PATTERN.has(n) ? { name: 'Pattern', price: 25 } : { name: 'Standard', price: 10 }; }
-const fmtNum = n => '#' + String(n).padStart(5, '0');
+const fmtNum = n => '#' + String(n).padStart(6, '0');
 function numState(n) {
   const m = q1('SELECT * FROM members WHERE number=?', n);
   if (!m) return 'free';
@@ -80,12 +85,19 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 function page(title, body, user, extra = '') {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)} - Tuning Stars</title><style>${CSS}</style></head><body>
 <header><a class="logo" href="/">TUNING <b>STARS</b> &#9733;</a><nav><a href="/numbers">Pick a number</a><a href="/leaderboard">Leaderboard</a><a href="/verify">Verify a sticker</a>${user ? `<a href="/me">My car</a>${isAdmin(user) ? '<a href="/admin">Admin</a>' : ''}<a href="/password">Password</a><a href="/logout">Log out</a>` : '<a href="/login">Log in</a><a class="btn" href="/signup">Join</a>'}</nav></header>
-<main>${body}</main><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">Tuning Stars is a community sticker club. Ratings come from the Tuning Stars AI review of the photos and descriptions members upload, run in batches, not instantly.</footer>${extra}</body></html>`;
+<main>${body}</main><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">Tuning Stars is a community sticker club. Ratings come from the Tuning Stars AI review of the photos and descriptions members upload, run in batches, not instantly.<br><a href="/terms">Terms &amp; privacy (draft)</a> | <a href="/guide">Photo guide</a>| <a href="${mailLink()}">Contact: ${CONTACT_EMAIL}</a>${WA ? ` | <a href="${waLink()}">WhatsApp</a>` : ''}</footer>${extra}</body></html>`;
 }
 const imgUrl = id => `/img/${id}`;
-function stickerSvg(token, number, size = 120) { return ''; }
 async function qrSvg(token) { return QRCode.toString(`${BASE}/v/${token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }); }
-async function stickerHtml(m) { return `<div class="sticker">${await qrSvg(m.token)}<div><div style="font-size:12px;letter-spacing:3px">TUNING STARS &#9733;</div><div class="n">${fmtNum(m.number)}</div><div style="font-size:12px">Scan to verify</div></div></div>`; }
+async function stickerSvg(m, forDownload) {
+  const u = q1('SELECT name FROM users WHERE id=?', m.user_id);
+  const name = String(m.show_name || (u && u.name) || '').trim().slice(0, 28).toUpperCase();
+  const qr = (await qrSvg(m.token)).replace(/<\?xml[^>]*>/, '').replace('<svg', '<svg x="42" y="52" width="196" height="196"');
+  const fs = name.length > 20 ? 20 : name.length > 14 ? 25 : 30;
+  const dom = BASE.replace(/^https?:\/\//, '');
+  return `<svg xmlns="http://www.w3.org/2000/svg" ${forDownload ? 'width="600" height="300" ' : 'style="width:100%;max-width:480px;height:auto" '}viewBox="0 0 600 300"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffdb4d"/><stop offset="1" stop-color="#c98f00"/></linearGradient></defs><rect width="600" height="300" rx="22" fill="#0b0d12"/><rect x="8" y="8" width="584" height="284" rx="16" fill="none" stroke="url(#g)" stroke-width="3"/><rect x="28" y="38" width="224" height="224" rx="14" fill="#fff"/>${qr}<text x="274" y="70" font-family="Arial,Helvetica,sans-serif" font-size="17" font-weight="700" letter-spacing="5" fill="url(#g)">TUNING STARS \u2605</text><text x="274" y="160" font-family="Arial,Helvetica,sans-serif" font-weight="900" font-size="76" fill="#fff" textLength="280" lengthAdjust="spacingAndGlyphs">${fmtNum(m.number)}</text><line x1="274" y1="182" x2="558" y2="182" stroke="url(#g)" stroke-width="2"/><text x="274" y="224" font-family="Arial,Helvetica,sans-serif" font-weight="700" font-size="${fs}" fill="#f5b700"${name.length > 14 ? ' textLength="296" lengthAdjust="spacingAndGlyphs"' : ''}>${h(name)}</text><text x="274" y="256" font-family="Arial,Helvetica,sans-serif" font-size="14" fill="#98a2b8">Scan to verify | ${h(dom)}</text></svg>`;
+}
+async function stickerHtml(m) { return await stickerSvg(m, false); }
 function carTitle(m) { return [m.year, m.make, m.model].filter(Boolean).join(' ') || 'Car (details pending)'; }
 const CATS = ['Body & paint', 'Wheels & tyres', 'Engine & performance', 'Suspension', 'Lighting', 'Audio & interior', 'Exhaust', 'Other'];
 
@@ -198,7 +210,7 @@ route('GET', '/numbers', async (c) => {
 });
 route('GET', '/signup', async (c) => html(c.res, page('Join', signupForm(), c.user)));
 const signupForm = (e = '', v = {}) => `<h1>Create your account</h1>${msg(e, true)}<form method="post" class="card"><label>Full name</label><input name="name" required maxlength="80" value="${h(v.name)}"><label>Email</label><input name="email" type="email" required value="${h(v.email)}"><label>Phone / WhatsApp (private, only the club admin sees it)</label><input name="phone" required maxlength="30" value="${h(v.phone)}"><label>Password (min 8 characters)</label><input name="password" type="password" minlength="8" required>
-<label style="display:flex;gap:8px;color:var(--tx)"><input type="checkbox" name="consent" style="width:auto;margin-top:6px" required> I agree that my display name, car, city/country, modification photos and sticker number are shown publicly. My phone and email stay private.</label><button>Create account</button></form>`;
+<label style="display:flex;gap:8px;color:var(--tx)"><input type="checkbox" name="consent" style="width:auto;margin-top:6px" required> I agree that my display name, car, city/country, modification photos and sticker number are shown publicly. My phone and email stay private. I have read the <a href="/terms" target="_blank">terms and privacy notice</a>.</label><button>Create account</button></form>`;
 route('POST', '/signup', async (c) => {
   if (!throttle('su' + c.req.socket.remoteAddress, 10, 3600e3)) return html(c.res, page('Join', signupForm('Too many attempts. Try later.'), null), 429);
   const f = await form(c.req); const email = (f.email || '').trim().toLowerCase();
@@ -208,7 +220,7 @@ route('POST', '/signup', async (c) => {
   const r = run('INSERT INTO users(email,pass,name,phone,consent_at) VALUES(?,?,?,?,?)', email, hashPw(f.password), f.name.trim().slice(0, 80), f.phone.trim().slice(0, 30), new Date().toISOString());
   redirect(c.res, c.url.searchParams.get('next') || '/numbers', setSession(Number(r.lastInsertRowid)));
 });
-const loginForm = (e = '') => `<h1>Log in</h1>${msg(e, true)}<form method="post" class="card"><label>Email</label><input name="email" type="email" required><label>Password</label><input name="password" type="password" required><button>Log in</button> <a href="/signup">Create account</a></form>`;
+const loginForm = (e = '') => `<h1>Log in</h1>${msg(e, true)}<form method="post" class="card"><label>Email</label><input name="email" type="email" required><label>Password</label><input name="password" type="password" required><button>Log in</button> <a href="/signup">Create account</a> | <a href="/forgot">Forgot password?</a></form>`;
 route('GET', '/login', async (c) => html(c.res, page('Log in', loginForm(), c.user)));
 route('POST', '/login', async (c) => {
   const f = await form(c.req); const email = (f.email || '').trim().toLowerCase();
@@ -352,20 +364,64 @@ ${rows.length ? `<table><tr><th>#</th><th></th><th>Car</th><th>${cat ? 'Best mod
 });
 route('GET', '/sticker/:token.svg', async (c) => {
   const m = q1(`SELECT * FROM members WHERE token=? AND status='active'`, c.p.token); if (!m) { c.res.writeHead(404); return c.res.end(); }
-  const qr = (await qrSvg(m.token)).replace(/<\?xml[^>]*>/, '').replace('<svg', '<svg x="10" y="10" width="160" height="160"');
   c.res.writeHead(200, { 'content-type': 'image/svg+xml' });
-  c.res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="180" viewBox="0 0 480 180"><rect width="480" height="180" rx="14" fill="#fff" stroke="#111"/>${qr}<text x="190" y="50" font-family="Arial" font-size="15" letter-spacing="4">TUNING STARS ★</text><text x="190" y="115" font-family="Arial" font-weight="900" font-size="58">${fmtNum(m.number)}</text><text x="190" y="150" font-family="Arial" font-size="14">Scan to verify - ${BASE.replace(/^https?:\/\//, '')}</text></svg>`);
+  c.res.end(await stickerSvg(m, true));
 });
+
+
+// ---------- password reset (admin-issued link) ----------
+const sha = x => crypto.createHash('sha256').update(x).digest('hex');
+const contactLine = () => `<a class="btn" href="${mailLink('Password reset request')}">Email the club: ${CONTACT_EMAIL}</a>${WA ? ` <a class="btn alt" href="${waLink('Hello Tuning Stars, I forgot my password. My account email is: ')}">WhatsApp</a>` : ''}`;
+route('GET', '/forgot', async (c) => html(c.res, page('Forgot password', `<h1>Forgot your password?</h1><div class="card"><p>This site does not send emails. To reset your password, contact the club and email us the address of your account. The club admin will send you a personal reset link that works for 24 hours.</p><p>${contactLine()}</p></div>`, c.user)));
+route('POST', '/admin/reset/:uid', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
+  const t = crypto.randomBytes(24).toString('hex'); run('DELETE FROM resets WHERE user_id=?', +c.p.uid);
+  run('INSERT INTO resets(hash,user_id,expires) VALUES(?,?,?)', sha(t), +c.p.uid, new Date(Date.now() + 24 * 3600e3).toISOString());
+  redirect(c.res, '/admin?rl=' + t);
+});
+const resetForm = (e = '') => `<h1>Set a new password</h1>${msg(e, true)}<form method="post" class="card"><label>New password (min 8 characters)</label><input name="new" type="password" minlength="8" required><button>Save password</button></form>`;
+route('GET', '/reset/:t', async (c) => { const r = q1('SELECT * FROM resets WHERE hash=?', sha(c.p.t)); if (!r || r.expires < new Date().toISOString()) return html(c.res, page('Reset', '<h1>Link expired or invalid</h1><p>Ask the club for a new reset link.</p>', c.user), 400); html(c.res, page('Reset', resetForm(), c.user)); });
+route('POST', '/reset/:t', async (c) => {
+  const r = q1('SELECT * FROM resets WHERE hash=?', sha(c.p.t)); if (!r || r.expires < new Date().toISOString()) return html(c.res, page('Reset', '<h1>Link expired or invalid</h1>', c.user), 400);
+  const f = await form(c.req); if ((f.new || '').length < 8) return html(c.res, page('Reset', resetForm('Password needs 8+ characters.'), c.user), 400);
+  run('UPDATE users SET pass=? WHERE id=?', hashPw(f.new), r.user_id); run('DELETE FROM resets WHERE user_id=?', r.user_id);
+  html(c.res, page('Reset', '<h1>Password changed</h1><p><a class="btn" href="/login">Log in</a></p>', c.user));
+});
+
+// ---------- terms, guide ----------
+route('GET', '/terms', async (c) => html(c.res, page('Terms & privacy', `<h1>Terms and privacy notice</h1>
+<p class="notice"><b>DRAFT. Not yet reviewed by a lawyer.</b> This is a plain-language draft written for the pilot. The club operator's legal name and address are still to be added. Do not treat this as legal advice.</p>
+<div class="card"><h2>1. What Tuning Stars is</h2><p>A community club for car owners. A member gets a numbered rear-window sticker with a unique QR code. Scanning the QR opens a public page that says whether the sticker is a genuine, current club sticker. Ratings come from the Tuning Stars AI review of the photos and descriptions a member uploads, run in batches. A rating is the club's opinion, not a certification, valuation or safety inspection.</p></div>
+<div class="card"><h2>2. What we collect</h2><ul><li>Account: full name, email, phone or WhatsApp number, password (stored only as a salted hash, we cannot read it).</li><li>Car profile: make, model, year, city, country, display name, modification descriptions and photos.</li><li>Payment status for your membership (amount, date, reference). We do not store card numbers.</li><li>A single session cookie to keep you logged in. No advertising or tracking cookies.</li><li>If you report a suspected fake sticker: your message and the contact you choose to give.</li></ul></div>
+<div class="card"><h2>3. What is public and what is private</h2><p><b>Public</b> (anyone can see it): your sticker number, display name, car make/model/year, city and country, modification text and photos, your rating and leaderboard position, and your membership dates.</p><p><b>Private</b>: your email and phone number, and your password. Only the club admin can see your email and phone, to run the club and contact you about your membership.</p><p>Do not upload photos that show faces of other people, your home address, or number plates you do not want shown.</p></div>
+<div class="card"><h2>4. Why we use your data and the legal basis</h2><p>To run your membership, verify stickers, rank cars and contact you about your account. The basis is your consent (the box you ticked at sign-up) and the membership contract. You can withdraw consent at any time by deleting your account, see section 7. We do not sell your data and we do not send it to advertisers.</p></div>
+<div class="card"><h2>5. Where data is kept</h2><p>The site runs on Render (servers in Germany) and the database snapshot is stored on Turso (Frankfurt, Germany). If you are in Nigeria or another country, your data is therefore transferred abroad. These providers act as our processors. AI review of your car description and photos may be done with an AI service; if so, only the car content (not your name, email or phone) is sent.</p></div>
+<div class="card"><h2>6. How long we keep it</h2><p>While your membership is active and for as long as your account exists. When you delete your account, your profile, photos, ratings and account data are removed from the live database. Backup snapshots are overwritten within minutes. Payment records the club must keep for accounting may be kept in the club's own books.</p></div>
+<div class="card"><h2>7. Your rights (Nigeria Data Protection Act 2023 and similar laws)</h2><p>You may ask to see, correct or delete your data, withdraw consent, and object to processing. <b>Delete your account and all your data yourself</b> from the "My car" page ("Delete my account and data"). For anything else, email the club at <a href="${mailLink()}">${CONTACT_EMAIL}</a>. You may also complain to the Nigeria Data Protection Commission. Members from other countries keep the rights their own law gives them.</p></div>
+<div class="card"><h2>8. Membership terms</h2><ul><li>One sticker number belongs to one car and one member. Numbers cannot be transferred without the club's approval.</li><li>A number is reserved for ${HOLD_HOURS} hours until payment is confirmed. The club confirms payment by hand for now.</li><li>Membership is for one year from the payment date. Prices shown on the site are in US dollars.</li><li>You must only upload content you own, about your own car. Fake, stolen or misleading content can lead to removal without refund.</li><li>The sticker and QR are the club's genuine mark. Copying or selling fake stickers is not allowed and may be reported.</li></ul></div>
+<div class="card"><h2>9. Contact</h2><p>Email: <a href="${mailLink()}">${CONTACT_EMAIL}</a> (this address is shown publicly on the site).</p></div>`, c.user)));
+route('GET', '/guide', async (c) => html(c.res, page('Photo guide', `<h1>Photo guide and examples</h1>
+<p class="notice"><b>ILLUSTRATIVE EXAMPLES.</b> Everything on this page is sample text to show you how to fill in your profile. These are not real members, real cars or real ratings.</p>
+<div class="card"><h2>How to photograph your car</h2><ol><li><b>Front 3/4 view</b> (standing at a front corner, a bit lower than the roof).</li><li><b>Rear 3/4 view</b> showing where the sticker is on the rear window.</li><li><b>Side view</b>, whole car in the frame, wheels visible.</li><li><b>Interior</b> (dashboard and seats) if you changed it.</li><li><b>Engine bay</b> if you changed anything under the bonnet.</li></ol><p class="mut">Tips: shoot in daylight in shade or in the evening, clean car, plain background, hold the phone level and landscape. Take real photos yourself. Do not use pictures from the internet.</p></div>
+<div class="card"><h2>How to photograph each modification</h2><ul><li>One clear photo of the part installed, close enough to see the detail.</li><li>One photo that shows where it sits on the car.</li><li>A photo of the receipt, box or brand label if you have it. This helps the review.</li></ul></div>
+<div class="card"><h2>Example modification entries (sample text)</h2>
+<table><tr><th>Title</th><th>Category</th><th>Description</th></tr>
+<tr><td>EXAMPLE: LED headlight upgrade</td><td>Lighting</td><td>Replaced halogen bulbs with E-marked LED bulbs, aimed correctly. Fitted by a workshop in March. Photo of old and new light side by side.</td></tr>
+<tr><td>EXAMPLE: Lowering springs</td><td>Suspension</td><td>30 mm lowering springs, brand name on the box, with new shock mounts. Alignment done afterwards.</td></tr>
+<tr><td>EXAMPLE: Stainless exhaust</td><td>Exhaust</td><td>Cat-back stainless system, 2.5 inch pipe, quiet tone, passes the roadside noise check.</td></tr>
+<tr><td>EXAMPLE: 17 inch alloy wheels</td><td>Wheels &amp; tyres</td><td>Bronze 17 inch alloys with 215/45 tyres, original size hub rings, torqued to spec.</td></tr></table>
+<p class="mut">Good entries say what the part is, the brand or size, who fitted it, and when. Short and true beats long and vague.</p></div>
+<p><a class="btn" href="/numbers">Pick your number</a></p>`, c.user)));
 
 // ---------- admin ----------
 route('GET', '/admin', async (c) => {
   if (!isAdmin(c.user)) return html(c.res, page('Admin', '<h1>Not allowed</h1>', c.user), 403);
   const ms = q(`SELECT m.*, u.email, u.phone, u.name, r.overall FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN ratings r ON r.member_id=m.id ORDER BY m.id DESC`);
   const rep = q('SELECT * FROM reports ORDER BY id DESC LIMIT 100'); const rev = q1(`SELECT coalesce(sum(amount),0) s FROM orders WHERE status='paid'`).s;
-  html(c.res, page('Admin', `<h1>Admin</h1><div class="grid"><div class="card"><h2>${ms.length}</h2>members</div><div class="card"><h2>${ms.filter(m => m.status === 'active').length}</h2>active</div><div class="card"><h2>US$${rev}</h2>confirmed revenue</div><div class="card"><h2>${rep.length}</h2>reports</div></div>
+  html(c.res, page('Admin', `<h1>Admin</h1>${c.url.searchParams.get('rl') ? `<div class="card"><b>Password reset link (valid 24 hours, shown once). Send it to the member yourself:</b><br><input readonly onclick="this.select()" value="${h(BASE + '/reset/' + c.url.searchParams.get('rl'))}"></div>` : ''}<div class="grid"><div class="card"><h2>${ms.length}</h2>members</div><div class="card"><h2>${ms.filter(m => m.status === 'active').length}</h2>active</div><div class="card"><h2>US$${rev}</h2>confirmed revenue</div><div class="card"><h2>${rep.length}</h2>reports</div></div>
 <p class="notice">Review queue: ${queue().length} waiting. AI judge: ${ratingSource() === 'basic' ? 'batch review (no live key)' : ratingSource()}. Kashier: ${process.env.KASHIER_MERCHANT_ID ? 'credentials set (' + (process.env.KASHIER_MODE || 'test') + ')' : 'not configured'}.</p>
 <div class="card"><h2>Members</h2><table><tr><th>No.</th><th>Member</th><th>Car</th><th>Status</th><th>Score</th><th></th></tr>${ms.map(m => `<tr><td class="num">${fmtNum(m.number)}<br>US$${m.price}</td><td>${h(m.name)}<br>${h(m.email)}<br>${h(m.phone)}</td><td>${h(carTitle(m))}<br>${h(m.city || '')}</td><td>${h(m.status)}${m.hidden ? ' (hidden)' : ''}</td><td>${m.overall ?? ''}</td><td>
-${m.status !== 'active' ? `<form method="post" action="/admin/paid/${m.id}"><input name="ref" placeholder="payment ref" style="margin:0 0 4px"><button>Mark as paid</button></form>` : ''}<form method="post" action="/admin/rate/${m.id}"><button class="alt">Re-rate</button></form><form method="post" action="/admin/hide/${m.id}"><button class="alt">${m.hidden ? 'Unhide' : 'Hide'}</button></form></td></tr>`).join('')}</table></div>
+${m.status !== 'active' ? `<form method="post" action="/admin/paid/${m.id}"><input name="ref" placeholder="payment ref" style="margin:0 0 4px"><button>Mark as paid</button></form>` : ''}<form method="post" action="/admin/rate/${m.id}"><button class="alt">Re-rate</button></form><form method="post" action="/admin/reset/${m.user_id}"><button class="alt">Reset link</button></form><form method="post" action="/admin/hide/${m.id}"><button class="alt">${m.hidden ? 'Unhide' : 'Hide'}</button></form></td></tr>`).join('')}</table></div>
 <div class="card"><h2>Fake reports</h2><table>${rep.map(r => `<tr><td>${h(r.created)}</td><td>${r.number ? fmtNum(r.number) : 'unknown code'}</td><td>${h(r.message)}</td><td>${h(r.contact)}</td></tr>`).join('') || '<tr><td>None</td></tr>'}</table></div>`, c.user));
 });
 route('POST', '/admin/paid/:id', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); activate(+c.p.id, 'manual', (f.ref || '').slice(0, 80)); redirect(c.res, '/admin'); });
