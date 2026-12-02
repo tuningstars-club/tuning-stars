@@ -17,7 +17,9 @@ const WA = (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '');
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'tuningstars.club@proton.me';
 const mailLink = (sub = '') => `mailto:${CONTACT_EMAIL}${sub ? '?subject=' + encodeURIComponent(sub) : ''}`;
 const waLink = (t = '') => WA ? `https://wa.me/${WA}${t ? '?text=' + encodeURIComponent(t) : ''}` : '';
-const HOLD_HOURS = 48;
+const HOLD_HOURS = 48; // used only after the buyer clicked Pay, while the club confirms the payment
+const HOLD_MIN = 30; // short hold while the buyer is on the payment step
+const PAY_URL = process.env.PAY_URL || '';
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'app.db'));
 db.exec(`
@@ -335,8 +337,8 @@ const routes = [];
 const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
 const I18N = JSON.parse(fs.readFileSync(path.join(__dirname, 'i18n.json'), 'utf8'));
 const PATS = {
-  ar: [[/^US\$([\d,]+)\/year$/, 'US$$$1 / سنة'], [/^US\$([\d,]+) \/ year$/, 'US$$$1 / سنة'], [/^paid (\S+)\. Valid until (\S+)\.$/, 'دُفعت في $1. صالحة حتى $2.'], [/^\. Renewal is US\$(\d+) per year\.$/, '. التجديد $1 دولار سنوياً.'], [/^held for about (\d+) more hours\.$/, 'محجوز لحوالي $1 ساعة أخرى.'], [/^Car photos \((\d+)\)$/, 'صور السيارة ($1)'], [/^Modifications \((\d+)\)$/, 'التعديلات ($1)'], [/^Amount: US\$(\d+)$/, 'المبلغ: $1 دولار'], [/^Show my account phone number \((.*)\) on my public page$/, 'إظهار رقم هاتف حسابي ($1) في صفحتي العامة'], [/^Show my account email \((.*)\) on my public page$/, 'إظهار بريد حسابي ($1) في صفحتي العامة'], [/^Reserve (#\d+)$/, 'احجز $1'], [/^Confirm (#\d+)$/, 'تأكيد $1'], [/^(#\d+) is not available$/, '$1 غير متاح']],
-  fr: [[/^US\$([\d,]+)\/year$/, 'US$$$1 / an'], [/^US\$([\d,]+) \/ year$/, 'US$$$1 / an'], [/^paid (\S+)\. Valid until (\S+)\.$/, 'payé le $1. Valide jusqu\'au $2.'], [/^\. Renewal is US\$(\d+) per year\.$/, '. Le renouvellement coûte $1 US$ par an.'], [/^held for about (\d+) more hours\.$/, 'réservé encore environ $1 heures.'], [/^Car photos \((\d+)\)$/, 'Photos de la voiture ($1)'], [/^Modifications \((\d+)\)$/, 'Modifications ($1)'], [/^Amount: US\$(\d+)$/, 'Montant : $1 US$'], [/^Show my account phone number \((.*)\) on my public page$/, 'Afficher le téléphone de mon compte ($1) sur ma page publique'], [/^Show my account email \((.*)\) on my public page$/, 'Afficher l\'e-mail de mon compte ($1) sur ma page publique'], [/^Reserve (#\d+)$/, 'Réserver $1'], [/^Confirm (#\d+)$/, 'Confirmer $1'], [/^(#\d+) is not available$/, '$1 n\'est pas disponible']]
+  ar: [[/^US\$([\d,]+)\/year$/, 'US$$$1 / سنة'], [/^US\$([\d,]+) \/ year$/, 'US$$$1 / سنة'], [/^paid (\S+)\. Valid until (\S+)\.$/, 'دُفعت في $1. صالحة حتى $2.'], [/^\. Renewal is US\$(\d+) per year\.$/, '. التجديد $1 دولار سنوياً.'], [/^Pay US\$(\d+) and get (.+)$/, 'ادفع $1 دولار واحصل على $2'], [/^Pay US\$(\d+) now$/, 'ادفع $1 دولار الآن'], [/^held for about (\d+) more hours\.$/, 'محجوز لحوالي $1 ساعة أخرى.'], [/^Car photos \((\d+)\)$/, 'صور السيارة ($1)'], [/^Modifications \((\d+)\)$/, 'التعديلات ($1)'], [/^Amount: US\$(\d+)$/, 'المبلغ: $1 دولار'], [/^Show my account phone number \((.*)\) on my public page$/, 'إظهار رقم هاتف حسابي ($1) في صفحتي العامة'], [/^Show my account email \((.*)\) on my public page$/, 'إظهار بريد حسابي ($1) في صفحتي العامة'], [/^Reserve (#\d+)$/, 'احجز $1'], [/^Confirm (#\d+)$/, 'تأكيد $1'], [/^(#\d+) is not available$/, '$1 غير متاح']],
+  fr: [[/^US\$([\d,]+)\/year$/, 'US$$$1 / an'], [/^US\$([\d,]+) \/ year$/, 'US$$$1 / an'], [/^paid (\S+)\. Valid until (\S+)\.$/, 'payé le $1. Valide jusqu\'au $2.'], [/^\. Renewal is US\$(\d+) per year\.$/, '. Le renouvellement coûte $1 US$ par an.'], [/^Pay US\$(\d+) and get (.+)$/, 'Payer $1 US$ et obtenir $2'], [/^Pay US\$(\d+) now$/, 'Payer $1 US$ maintenant'], [/^held for about (\d+) more hours\.$/, 'réservé encore environ $1 heures.'], [/^Car photos \((\d+)\)$/, 'Photos de la voiture ($1)'], [/^Modifications \((\d+)\)$/, 'Modifications ($1)'], [/^Amount: US\$(\d+)$/, 'Montant : $1 US$'], [/^Show my account phone number \((.*)\) on my public page$/, 'Afficher le téléphone de mon compte ($1) sur ma page publique'], [/^Show my account email \((.*)\) on my public page$/, 'Afficher l\'e-mail de mon compte ($1) sur ma page publique'], [/^Reserve (#\d+)$/, 'Réserver $1'], [/^Confirm (#\d+)$/, 'Confirmer $1'], [/^(#\d+) is not available$/, '$1 n\'est pas disponible']]
 };
 const ti = k => { const l = L(); return (l !== 'en' && I18N[l] && I18N[l][k]) || k; };
 function localize(s) {
@@ -425,7 +427,7 @@ route('GET', '/numbers', async (c) => {
   }
   const list = (set, name, price) => `<div class="card"><h2>${name} <span class="mut">US$${price}</span></h2>${[...set].filter(x => x > 100).sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'free' ? 'ok' : 'bad'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}</a>`).join(' ')}</div>`;
   html(c.res, page('Numbers', `<h1>${tr('Pick your number')}</h1><form method="get"><label>Number (1 - ${MAX_CARS.toLocaleString()})</label><input name="n" type="number" min="1" max="${MAX_CARS}" value="${isNaN(n) ? '' : n}" required><button>${tr('Check availability')}</button></form>${res}
-<p class="notice">Green = available. Red = taken or reserved. A reserved number is held for ${HOLD_HOURS} hours for payment, then released. Any number not in the lists below is Standard, US$${stdPrice()}.</p>${auctionList()}<div class="card"><h2>Special numbers 11-100 <span class="mut">US$${tier2Price()}</span></h2><p class="mut">Every number from 11 to 100 is in this higher price tier. Type any of them above to check it.</p></div>${list(LUCKY, 'Lucky numbers', 50)}${list(PATTERN, 'Pattern numbers', 25)}`, c.user));
+<p class="notice">Green = available. Red = taken or being paid for right now. Any number not in the lists below is Standard, US$${stdPrice()}.</p>${auctionList()}<div class="card"><h2>Special numbers 11-100 <span class="mut">US$${tier2Price()}</span></h2><p class="mut">Every number from 11 to 100 is in this higher price tier. Type any of them above to check it.</p></div>${list(LUCKY, 'Lucky numbers', 50)}${list(PATTERN, 'Pattern numbers', 25)}`, c.user));
 });
 route('GET', '/signup', async (c) => html(c.res, page('Join', signupForm(), c.user)));
 const PHOTO_JS = `<script>function rsz(f,max){return new Promise(r=>{const i=new Image();i.onload=()=>{const s=Math.min(1,max/Math.max(i.width,i.height));const cv=document.createElement('canvas');cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);r(cv.toDataURL('image/jpeg',0.8))};i.onerror=()=>r('');i.src=URL.createObjectURL(f)})}
@@ -465,26 +467,34 @@ route('GET', '/join', async (c) => {
   if (!(n >= 1 && n <= MAX_CARS) || TIER1.has(n)) return redirect(c.res, '/numbers' + (TIER1.has(n) ? '?n=' + n : ''));
   const t = tierOf(n);
   if (numState(n) !== 'free') return html(c.res, page('Taken', `<h1>${fmtNum(n)} is not available</h1><p><a class="btn" href="/numbers">Choose another number</a></p>`, c.user));
-  html(c.res, page('Confirm', `<h1>Confirm ${fmtNum(n)}</h1><div class="card"><span class="pill">${t.name}</span> <b>US$${t.price} / year</b>.<p class="mut">We hold this number for you for ${HOLD_HOURS} hours. It becomes yours when payment is confirmed.</p><form method="post"><input type="hidden" name="number" value="${n}"><button>Reserve ${fmtNum(n)}</button></form></div>`, c.user));
+  html(c.res, page('Confirm', `<h1>Confirm ${fmtNum(n)}</h1><div class="card"><span class="pill">${t.name}</span> <b>US$${t.price} / year</b>.<p class="mut">Next step is payment. The number is kept for you for ${HOLD_MIN} minutes while you pay. It becomes active when your payment is confirmed.</p><form method="post"><input type="hidden" name="number" value="${n}"><button>Pay US$${t.price} and get ${fmtNum(n)}</button></form></div>`, c.user));
 });
 route('POST', '/join', async (c) => {
   if (!need(c)) return; sweepHolds();
   const f = await form(c.req); const n = parseInt(f.number, 10);
   if (q1('SELECT 1 FROM members WHERE user_id=?', c.user.id)) return redirect(c.res, '/me');
   if (!(n >= 1 && n <= MAX_CARS) || numState(n) !== 'free' || TIER1.has(n)) return redirect(c.res, '/numbers?n=' + n);
-  const t = tierOf(n); const hold = new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString();
+  const t = tierOf(n); const hold = new Date(Date.now() + HOLD_MIN * 60e3).toISOString();
   try {
     run('DELETE FROM members WHERE number=? AND status=?', n, 'reserved');
     const r = run(`INSERT INTO members(user_id,number,price,token,hold_until,show_name) VALUES(?,?,?,?,?,?)`, c.user.id, n, t.price, crypto.randomBytes(12).toString('base64url'), hold, c.user.name.split(' ')[0]);
     run('INSERT INTO orders(member_id,amount) VALUES(?,?)', r.lastInsertRowid, t.price); seedMember(Number(r.lastInsertRowid), c.user.id); run('UPDATE members SET ship_addr=?,ship_city=?,ship_zip=? WHERE id=?', (f.ship_addr || '').trim().slice(0, 200), (f.ship_city || '').trim().slice(0, 80), (f.ship_zip || '').trim().slice(0, 20), Number(r.lastInsertRowid));
   } catch (e) { return redirect(c.res, '/numbers?n=' + n); }
+  if (PAY_URL && !process.env.KASHIER_MERCHANT_ID) { run('UPDATE members SET hold_until=? WHERE user_id=?', new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString(), c.user.id); return redirect(c.res, PAY_URL); } // straight to payment
   redirect(c.res, '/me');
 });
 
+route('POST', '/pay/go', async (c) => {
+  if (!need(c)) return; const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
+  if (!m || m.status === 'active' || !PAY_URL) return redirect(c.res, '/me');
+  run('UPDATE members SET hold_until=? WHERE id=?', new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString(), m.id);
+  redirect(c.res, PAY_URL);
+});
 route('GET', '/me', async (c) => {
   if (!need(c)) return;
   const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
   if (!m) return redirect(c.res, '/numbers');
+  if (m.status === 'reserved') { const nh = new Date(Date.now() + HOLD_MIN * 60e3).toISOString(); if (m.hold_until < nh) { run('UPDATE members SET hold_until=? WHERE id=?', nh, m.id); m.hold_until = nh; } } // stays held while the buyer is on the site
   const order = q1(`SELECT * FROM orders WHERE member_id=? ORDER BY id DESC LIMIT 1`, m.id);
   const mods = q('SELECT * FROM mods WHERE member_id=? ORDER BY id', m.id);
   const gen = q('SELECT id FROM photos WHERE member_id=? AND mod_id IS NULL', m.id);
@@ -492,7 +502,7 @@ route('GET', '/me', async (c) => {
   const kurl = order && m.status !== 'active' ? kashierUrl(order, m) : null;
   const left = m.status === 'reserved' ? Math.max(0, Math.round((Date.parse(m.hold_until) - Date.now()) / 3600e3)) : 0;
   const payBox = m.status === 'active' ? `<span class="pill ok">Active</span> paid ${h((m.paid_at || '').slice(0, 10))}. ${m.expires_at ? (isExpired(m) ? '<span class="pill bad">Expired</span> on ' : 'Valid until ') + h(m.expires_at.slice(0, 10)) + '.' : ''}` :
-    `<span class="pill bad">Reserved, not paid</span> held for about ${left} more hours.<br><b>Amount: US$${m.price}</b><br>${kurl ? `<a class="btn" href="${h(kurl)}">Pay US$${m.price} by card</a>` : `<span class="notice">Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.</span>`}`;
+    `<span class="pill bad">Waiting for payment</span><br><b>Amount: US$${m.price}</b><br>${kurl ? `<a class="btn" href="${h(kurl)}">Pay US$${m.price} by card</a>` : PAY_URL ? `<form method="post" action="/pay/go"><button>Pay US$${m.price} now</button></form><p class="mut">After you pay, the club confirms the payment and your number is activated.</p>` : `<span class="notice">Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.</span>`}`;
   const u2 = q1('SELECT verified, verify_status, (verify_photo IS NOT NULL) hv FROM users WHERE id=?', c.user.id);
   const pend = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' AND kind='renewal' ORDER BY id DESC LIMIT 1`, m.id);
   const soon = m.status === 'active' && m.expires_at && Date.parse(m.expires_at) - Date.now() < 60 * 864e5;
@@ -819,6 +829,25 @@ route('GET', '/admin/print/sheet', async (c) => {
 });
 
 // ---------- admin ----------
+// ---- Easy Orders webhook (inactive unless EO_WEBHOOK_TOKEN is set). Payload format NOT verified against a real Easy Orders delivery:
+// it matches by customer email, needs an explicit paid status and an amount >= the member's price; anything else is only logged.
+db.exec('CREATE TABLE IF NOT EXISTS webhook_log(id INTEGER PRIMARY KEY, at TEXT DEFAULT CURRENT_TIMESTAMP, result TEXT, body TEXT)');
+const EO_TOKEN = process.env.EO_WEBHOOK_TOKEN || '';
+function flat(o, p = '', out = []) { if (o && typeof o === 'object') { for (const k in o) flat(o[k], p + '.' + k.toLowerCase(), out); } else out.push([p, String(o)]); return out; }
+route('POST', '/api/webhooks/easyorders/:tok', async (c) => {
+  const ok = EO_TOKEN.length >= 16 && c.p.tok.length === EO_TOKEN.length && crypto.timingSafeEqual(Buffer.from(c.p.tok), Buffer.from(EO_TOKEN));
+  if (!ok) { c.res.writeHead(404); return c.res.end(); }
+  let raw = ''; try { raw = await readBody(c.req, 2e5); } catch { c.res.writeHead(413); return c.res.end(); }
+  let result = 'ignored: not json'; let b; try { b = JSON.parse(raw); } catch { b = null; }
+  if (b) {
+    const f = flat(b); const em = f.find(([k, v]) => /email/.test(k) && /^[^@\s]+@[^@\s]+$/.test(v)); const paid = f.some(([k, v]) => /(payment|status)/.test(k) && /^(paid|success|successful|completed|captured)$/i.test(v.trim()));
+    const tot = f.filter(([k, v]) => /(total|amount)/.test(k) && /^\d+(\.\d+)?$/.test(v)).map(([, v]) => +v);
+    const u = em && q1('SELECT id FROM users WHERE lower(email)=lower(?)', em[1]); const m = u && q1(`SELECT * FROM members WHERE user_id=? AND status='reserved'`, u.id);
+    if (!em) result = 'no email in payload'; else if (!m) result = 'no unpaid member for ' + em[1]; else if (!paid) result = 'not marked paid yet'; else if (!tot.some(x => x >= m.price)) result = 'amount below price'; else { activate(m.id, 'easyorders', 'webhook'); result = 'activated member ' + m.id; }
+  }
+  run('INSERT INTO webhook_log(result,body) VALUES(?,?)', result, raw.slice(0, 3000)); c.res.writeHead(200, { 'content-type': 'application/json' }); c.res.end('{"ok":true}');
+});
+route('GET', '/admin/webhooks', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } html(c.res, page('Webhook log', `<h1>Payment webhook log</h1><table>${q('SELECT * FROM webhook_log ORDER BY id DESC LIMIT 30').map(r => `<tr><td>${h(r.at)}</td><td>${h(r.result)}</td><td><code>${h(r.body.slice(0, 300))}</code></td></tr>`).join('')}</table>`, c.user)); });
 route('GET', '/admin', async (c) => {
   if (!isAdmin(c.user)) return html(c.res, page('Admin', '<h1>Not allowed</h1>', c.user), 403);
   const ms = q(`SELECT m.*, u.email, u.phone, u.name, u.country ucountry, u.verified uver, u.verify_status uvs, (u.verify_photo IS NOT NULL) hasvp, (SELECT 1 FROM orders o WHERE o.member_id=m.id AND o.status='pending' AND o.kind='renewal' LIMIT 1) pr, r.overall FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN ratings r ON r.member_id=m.id ORDER BY m.id DESC`);
