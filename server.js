@@ -111,7 +111,7 @@ const T = {
   'lookup_note': { ar: 'البحث بالرقم يؤكد وجوده فقط. للتأكد أن الملصق الفعلي أصلي، امسح رمز QR الخاص به.', fr: 'La recherche par numéro montre seulement qu\'il existe. Pour confirmer qu\'un autocollant physique est authentique, scannez son QR code.' },
   'Worldwide': { ar: 'العالم', fr: 'Monde' }, 'Overall': { ar: 'الكل', fr: 'Général' }, 'Where:': { ar: 'أين:', fr: 'Où :' }, 'Car': { ar: 'السيارة', fr: 'Voiture' }, 'Score': { ar: 'النتيجة', fr: 'Score' }, 'Best mod': { ar: 'أفضل تعديل', fr: 'Meilleure modif' },
   'No rated cars here yet.': { ar: 'لا توجد سيارات مقيّمة هنا بعد.', fr: 'Aucune voiture notée ici pour l\'instant.' },
-  'lb_note': { ar: 'يظهر الأعضاء النشطون فقط (غير المنتهية عضويتهم). الترتيب حسب الدرجة، ثم الأكثر تعديلات موثقة بالصور، ثم المراجعة الأقدم. رقم الملصق لا يؤثر أبداً على الترتيب.', fr: 'Seuls les membres actifs (non expirés) apparaissent. Le classement dépend du score, puis du nombre de modifications prouvées par photo, puis de la revue la plus ancienne. Le numéro de sticker n\'influence jamais le classement.' },
+  'lb_note': { ar: 'يظهر الأعضاء النشطون فقط (غير المنتهية عضويتهم). الترتيب حسب الدرجة، والدرجات المتساوية تتشارك المركز نفسه. رقم الملصق لا يؤثر أبداً على الترتيب.', fr: 'Seuls les membres actifs (non expirés) apparaissent. Le classement dépend du score ; des scores égaux partagent la même place. Le numéro de sticker n\'influence jamais le classement.' },
   'Check availability': { ar: 'تحقق من التوفر', fr: 'Vérifier la disponibilité' }
 };
 const ICONS = {
@@ -136,7 +136,7 @@ const EN = {
   expired_note: 'The membership behind this sticker expired on %D and has not been renewed. This is no longer an active member.',
   not_verified_note: 'This code does not match any genuine Tuning Stars sticker. If you were sold this sticker, be careful: it may be a copy.', reserved_note: 'This number is reserved but not yet activated. If you were sold this sticker, be careful: it may be a copy.',
   verify_intro: 'Best way: scan the QR code on the sticker with your phone camera. It must open a page on this website saying GENUINE.', lookup_note: 'Number lookup only shows it exists. To confirm a physical sticker is genuine, scan its QR code.',
-  lb_note: 'Only active members (not expired) appear. Rank is decided by score, then by more modifications with photo proof, then by the earlier review. The sticker number never affects rank.'
+  lb_note: 'Only active members (not expired) appear. Rank is decided by score. Equal scores share the same place. The sticker number never affects rank.'
 };
 const t2 = (k, v = {}) => { let s = L() !== 'en' && T[k] && T[k][L()] ? T[k][L()] : (EN[k] || T[k]?.en || k); for (const x in v) s = s.replace('%' + x, v[x]); return s; };
 T['Tuning Stars member since']={ar:'عضو Tuning Stars منذ',fr:'Membre Tuning Stars depuis'};
@@ -350,10 +350,11 @@ const redirect = (res, to, cookie) => { const hd = { location: to }; if (cookie)
 const msg = (t, bad) => t ? `<p class="notice ${bad ? 'err' : ''}">${h(t)}</p>` : '';
 const need = (ctx) => { if (!ctx.user) { redirect(ctx.res, '/login?next=' + encodeURIComponent(ctx.req.url)); return false; } return true; };
 function setSession(uid) { return `sid=${uid}.${sign('u' + uid)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${BASE.startsWith('https') ? '; Secure' : ''}`; }
+const withPlaces = (rows, cat) => { let prev = null, pl = 0; return rows.map((m, i) => { const k = (m.source === 'basic' ? 'b' : 'r') + (cat ? m.cscore : m.overall); if (k !== prev) { pl = i + 1; prev = k; } return { ...m, place: pl, tied: false }; }).map((m, i, a) => ({ ...m, tied: a.some((o, j) => j !== i && o.place === m.place) })); };
 const lbRows = (cat, country) => {
   const cw = country ? ' AND lower(trim(m.country))=lower(?)' : ''; const ca = country ? [country] : [];
-  if (cat) return q(`SELECT m.*, x.score cscore, x.title ctitle, r.overall, r.source, r.at rat, (SELECT count(DISTINCT p.mod_id) FROM photos p WHERE p.member_id=m.id AND p.mod_id IS NOT NULL) proof FROM members m JOIN ratings r ON r.member_id=m.id JOIN mods x ON x.id=(SELECT id FROM mods WHERE member_id=m.id AND category=? AND score IS NOT NULL ORDER BY score DESC LIMIT 1) WHERE m.status='active' AND m.hidden=0 AND (m.expires_at IS NULL OR m.expires_at > '${new Date().toISOString()}')${cw} ORDER BY (r.source='basic'), x.score DESC, proof DESC, r.at ASC, m.id LIMIT 100`, cat, ...ca);
-  return q(`SELECT m.*, r.overall, r.source, r.at rat, (SELECT count(DISTINCT p.mod_id) FROM photos p WHERE p.member_id=m.id AND p.mod_id IS NOT NULL) proof FROM members m JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND m.hidden=0 AND (m.expires_at IS NULL OR m.expires_at > '${new Date().toISOString()}')${cw} ORDER BY (r.source='basic'), r.overall DESC, proof DESC, r.at ASC, m.id LIMIT 100`, ...ca);
+  if (cat) return q(`SELECT m.*, x.score cscore, x.title ctitle, r.overall, r.source, r.at rat, (SELECT count(DISTINCT p.mod_id) FROM photos p WHERE p.member_id=m.id AND p.mod_id IS NOT NULL) proof FROM members m JOIN ratings r ON r.member_id=m.id JOIN mods x ON x.id=(SELECT id FROM mods WHERE member_id=m.id AND category=? AND score IS NOT NULL ORDER BY score DESC LIMIT 1) WHERE m.status='active' AND m.hidden=0 AND (m.expires_at IS NULL OR m.expires_at > '${new Date().toISOString()}')${cw} ORDER BY (r.source='basic'), x.score DESC, m.id LIMIT 100`, cat, ...ca);
+  return q(`SELECT m.*, r.overall, r.source, r.at rat, (SELECT count(DISTINCT p.mod_id) FROM photos p WHERE p.member_id=m.id AND p.mod_id IS NOT NULL) proof FROM members m JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND m.hidden=0 AND (m.expires_at IS NULL OR m.expires_at > '${new Date().toISOString()}')${cw} ORDER BY (r.source='basic'), r.overall DESC, m.id LIMIT 100`, ...ca);
 };
 const lbCountries = () => q(`SELECT min(trim(m.country)) c, count(*) n FROM members m JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND m.hidden=0 AND (m.expires_at IS NULL OR m.expires_at > '${new Date().toISOString()}') AND trim(coalesce(m.country,''))<>'' GROUP BY lower(trim(m.country)) ORDER BY n DESC, c LIMIT 60`);
 const cover = m => { const p = q1('SELECT id FROM photos WHERE member_id=? AND mod_id IS NULL ORDER BY id LIMIT 1', m.id) || q1('SELECT id FROM photos WHERE member_id=? ORDER BY id LIMIT 1', m.id); return p ? `<img class="thumb" src="${imgUrl(p.id)}" alt="">` : '<div class="thumb"></div>'; };
@@ -361,7 +362,7 @@ const owner = m => h(m.show_name || 'Member');
 
 route('GET', '/', async (c) => {
   const active = q1(`SELECT count(*) n FROM members WHERE status='active'`).n;
-  const top = lbRows().slice(0, 5);
+  const top = withPlaces(lbRows()).slice(0, 5);
   html(c.res, page('Home', `<h1>${tr('Your car. Your number.')} <span class="num">Tuning Stars</span> &#9733;</h1>
 <p class="mut" style="font-size:18px">${t2('home_intro', { N: MAX_CARS.toLocaleString() })}</p>
 <p><a class="btn" href="/numbers">${tr('Pick your number')}</a> <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a> <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p>
@@ -369,7 +370,7 @@ route('GET', '/', async (c) => {
 <div class="card"><h2>${active.toLocaleString()} / ${MAX_CARS.toLocaleString()}</h2><p class="mut">${tr('active members so far. Each number belongs to one car only.')}</p></div>
 <div class="card"><h2>${tr('Fake-proof')}</h2><p class="mut">${t2('fake_text')}</p></div></div>
 <h2>${tr('How it works')}</h2><ol><li>${t2('how1')}</li><li>${t2('how2')}</li><li>${t2('how3')}</li><li>${t2('how4')}</li></ol>
-<h2>${tr('Top cars')}</h2>${top.length ? `<table>${top.map((m, i) => `<tr><td>${i + 1}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}</td><td class="score">${m.overall}</td></tr>`).join('')}</table>` : `<p class="mut">${tr('No rated cars yet. Be the first.')}</p>`}`, c.user));
+<h2>${tr('Top cars')}</h2>${top.length ? `<table>${top.map((m, i) => `<tr><td>${m.place}${m.tied ? '=' : ''}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}</td><td class="score">${m.overall}</td></tr>`).join('')}</table>` : `<p class="mut">${tr('No rated cars yet. Be the first.')}</p>`}`, c.user));
 });
 function auctionCard(n) {
   const taken = numState(n) === 'taken'; const cnt = q1(`SELECT count(*) k FROM bids WHERE number=? AND status='open'`, n).k;
@@ -597,7 +598,7 @@ route('GET', '/v/:token', async (c) => {
   }
   const mods = q('SELECT * FROM mods WHERE member_id=? ORDER BY score DESC NULLS LAST, id', m.id); const rt = q1('SELECT * FROM ratings WHERE member_id=?', m.id);
   const gen = q('SELECT id FROM photos WHERE member_id=? AND mod_id IS NULL', m.id);
-  const mproof = q1('SELECT count(DISTINCT mod_id) n FROM photos WHERE member_id=? AND mod_id IS NOT NULL', m.id).n; const rank = rt ? q1(`SELECT count(*)+1 n FROM members m JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND m.hidden=0 AND m.id<>? AND ((r.source='basic') < ? OR ((r.source='basic') = ? AND (r.overall>? OR (r.overall=? AND ((SELECT count(DISTINCT p.mod_id) FROM photos p WHERE p.member_id=m.id AND p.mod_id IS NOT NULL)>? OR ((SELECT count(DISTINCT p.mod_id) FROM photos p WHERE p.member_id=m.id AND p.mod_id IS NOT NULL)=? AND r.at<?))))))`, m.id, rt.source === 'basic' ? 1 : 0, rt.source === 'basic' ? 1 : 0, rt.overall, rt.overall, mproof, mproof, rt.at).n : null;
+  const rank = rt ? q1(`SELECT count(*)+1 n FROM members m JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND m.hidden=0 AND m.id<>? AND ((r.source='basic') < ? OR ((r.source='basic') = ? AND r.overall>?))`, m.id, rt.source === 'basic' ? 1 : 0, rt.source === 'basic' ? 1 : 0, rt.overall).n : null;
   const vu = q1('SELECT verified FROM users WHERE id=?', m.user_id); const ex = isExpired(m);
   html(c.res, page(fmtNum(m.number), `<h1>${ex ? `<span class="pill bad">${tr('EXPIRED')}</span>` : `<span class="pill ok">${tr('GENUINE')}</span>`} ${vu && vu.verified ? `<span class="pill ok">&#10003; ${tr('VERIFIED')}</span>` : ''} <span class="num">${fmtNum(m.number)}</span></h1><p class="mut">${ex ? t2('expired_note', { D: h((m.expires_at || '').slice(0, 10)) }) : `${tr('Tuning Stars member since')} ${h((m.paid_at || '').slice(0, 10))}. ${h(tierOf(m.number).name)} ${tr('number.')}`}</p>
 <div class="card"><h2>${h(carTitle(m))}</h2>${m.show_avatar ? `<img src="/avatar/${m.token}" style="width:72px;height:72px;object-fit:cover;border-radius:50%;float:right" alt="">` : ''}<p>${tr('Owner:')} ${owner(m)}${m.city ? ` &middot; ${h(m.city)}, ${h(m.country)}` : ''}</p>${gen[0] ? `<img class="big" src="${imgUrl(gen[0].id)}">` : ''}<div>${gen.slice(1).map(p => `<img class="thumb" src="${imgUrl(p.id)}">`).join(' ')}</div></div>
@@ -641,11 +642,11 @@ route('GET', '/leaderboard', async (c) => {
     if (hit && cnt[hit.toLowerCase()]) { cq = hit.toLowerCase(); auto = true; }
   }
   const country = cq === 'all' ? null : (COUNTRIES.find(x => x.toLowerCase() === cq) || null);
-  const rows = lbRows(cat, country);
+  const rows = withPlaces(lbRows(cat, country), cat);
   const link = (cat2, co2) => '/leaderboard?' + [cat2 ? 'cat=' + encodeURIComponent(cat2) : '', 'country=' + encodeURIComponent(co2 || 'all')].filter(Boolean).join('&');
   html(c.res, page('Leaderboard', `<h1>${tr('Leaderboard')}${country ? ' - ' + h(country) : ' - ' + tr('Worldwide')}</h1><p>${['', ...CATS].map(x => `<a class="pill ${(x || null) === cat ? 'ok' : ''}" style="text-decoration:none;margin:2px" href="${link(x, country)}">${x || tr('Overall')}</a>`).join(' ')}</p>
 <form method="get" action="/leaderboard" class="card" style="padding:10px 14px"><label>${tr('Where:')}</label>${cat ? `<input type="hidden" name="cat" value="${h(cat)}">` : ''}<select name="country" onchange="this.form.submit()"><option value="all"${!country ? ' selected' : ''}>${tr('Worldwide')}</option>${COUNTRIES.map(x => `<option value="${h(x)}"${country === x ? ' selected' : ''}>${h(x)}${cnt[x.toLowerCase()] ? ' (' + cnt[x.toLowerCase()] + ')' : ''}</option>`).join('')}</select> <noscript><button class="btn" type="submit">OK</button></noscript>${auto ? `<p class="mut" style="margin:6px 0 0">${tr('Showing your country, detected automatically. Pick Worldwide to see everyone.')}</p>` : ''}</form>
-${rows.length ? `<table><tr><th>#</th><th></th><th>${tr('Car')}</th><th>${cat ? tr('Best mod') : tr('Score')}</th></tr>${rows.map((m, i) => `<tr><td>${i + 1}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}<br><span class="mut">${owner(m)}${m.city ? ', ' + h(m.city) : ''}${m.country ? ', ' + h(m.country) : ''}</span></td><td class="score">${cat ? m.cscore : m.overall}${cat ? `<br><span class="mut" style="font-size:12px;font-weight:400">${h(m.ctitle)}</span>` : ''}</td></tr>`).join('')}</table>` : `<p class="mut">${tr('No rated cars here yet.')}</p>`}<p class="notice">${t2('lb_note')} <a href="/ranking">${tr('How ranking works')}</a></p>`, c.user));
+${rows.length ? `<table><tr><th>#</th><th></th><th>${tr('Car')}</th><th>${cat ? tr('Best mod') : tr('Score')}</th></tr>${rows.map((m, i) => `<tr><td>${m.place}${m.tied ? '=' : ''}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}<br><span class="mut">${owner(m)}${m.city ? ', ' + h(m.city) : ''}${m.country ? ', ' + h(m.country) : ''}</span></td><td class="score">${cat ? m.cscore : m.overall}${cat ? `<br><span class="mut" style="font-size:12px;font-weight:400">${h(m.ctitle)}</span>` : ''}</td></tr>`).join('')}</table>` : `<p class="mut">${tr('No rated cars here yet.')}</p>`}<p class="notice">${t2('lb_note')} <a href="/ranking">${tr('How ranking works')}</a></p>`, c.user));
 });
 route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1>${tr('How ranking works')}</h1>
 <p>Every car gets one score from 0 to 100. The same rules apply to everyone. Your sticker number, premium or not, never changes your score or your place.</p>
@@ -662,8 +663,7 @@ route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1
 <li>Words alone earn nothing. Points need a photo.</li></ul></div>
 <div class="card"><h2>Places and ties</h2><ul>
 <li>Places go by score, high to low.</li>
-<li>Same score: the car with more modifications that have photo proof ranks first.</li>
-<li>Still the same: the earlier review ranks first.</li>
+<li>Same score: the cars share the same place (two cars with 100 are both #1, shown side by side, marked with =).</li>
 <li>Reviewed scores rank above Basic scores.</li>
 <li>The sticker number is never used.</li></ul></div>
 <div class="card"><h2>Live photos: what we can and cannot check</h2><p>Photos must be taken by you, of your own car, with your camera. On a phone the upload buttons open the camera. We cannot prove from a website that a photo is live. We check what we can: the exact same photo cannot be used twice on the site, and the reviewer looks for stock photos, screenshots and photos of screens. A photo found to be fake gets 0 points, and repeated cheating means removal from the ranking.</p></div>
