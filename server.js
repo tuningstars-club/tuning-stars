@@ -365,6 +365,7 @@ async function rateMember(id, force = false) {
     for (const x of mods) { const y = mp.get(x.id); if (y) run('UPDATE mods SET score=?,reason=? WHERE id=?', y.score, y.reason, x.id); }
     const mods2 = q('SELECT * FROM mods WHERE member_id=?', id), ph2 = q('SELECT id,mod_id FROM photos WHERE member_id=?', id), total = totalScore(m, mods2, ph2, r.fit, r.orig, r.base);
     run('INSERT INTO ratings(member_id,overall,summary,source,at,fit,orig,base) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(member_id) DO UPDATE SET overall=excluded.overall,summary=excluded.summary,source=excluded.source,at=excluded.at,fit=excluded.fit,orig=excluded.orig,base=excluded.base', id, total, r.summary, r.source, new Date().toISOString(), r.fit || 0, r.orig || 0, r.base || 0);
+    if (prev && starsOf(total) > starsOf(prev.overall)) { const shipTxt = m.price >= 1000 ? 'The club will print your new sticker and ship it to the address on your "My car" page, free of charge.' : 'Print your new sticker at any print shop: download the new print file from your "My car" page.'; mailMember(id, `Your Tuning Stars car now has ${starsOf(total)} stars`, `Good news: your rating went up and your sticker #${m.number} now shows ${starsOf(total)} of 5 stars.\n\n${shipTxt}\n\n- Tuning Stars`).catch(() => {}); }
     return q1('SELECT * FROM ratings WHERE member_id=?', id);
   } finally { rating_busy.delete(id); }
 }
@@ -391,7 +392,21 @@ function activate(memberId, method, ref) {
   run(`UPDATE members SET status='active', paid_at=?, pay_method=?, hold_until=NULL, expires_at=?, fulfil=CASE WHEN ?=1 THEN fulfil ELSE coalesce(fulfil,'paid') END WHERE id=?`, was && m.paid_at ? m.paid_at : iso, method, addYear(base), was ? 1 : 0, memberId);
     if (!q1(`SELECT 1 FROM orders WHERE member_id=? AND status='pending'`, memberId) && !was && !q1(`SELECT 1 FROM orders WHERE member_id=? AND status='paid'`, memberId)) run(`INSERT INTO orders(member_id,amount,kind,status) VALUES(?,?,'new','pending')`, memberId, m.price || 0); // paid without an order row: keep the record
   run(`UPDATE orders SET status='paid', method=?, ref=?, paid_at=? WHERE member_id=? AND status='pending'`, method, ref || null, iso, memberId);
+  const tier = tierOf(m.number), shipTxt = (m.price || 0) >= 1000 ? 'Your number costs US$1,000 or more, so the club prints your sticker and ships it to the address on your "My car" page, free of charge. Please make sure your shipping address there is correct.' : 'You print your sticker yourself at any print shop. Download the print file from your "My car" page. The printing price is not part of the membership.';
+  mailMember(memberId, `Your Tuning Stars number #${m.number} is active`, `Your sticker number #${m.number} (${tier.name}) is now active${m.price ? ` - paid ${fmtUsd(m.price)}` : ''}. Membership runs for one year from the payment date.\n\n${shipTxt}\n\nSee your sticker and rating: ${BASE}/me\n\n- Tuning Stars`).catch(() => {});
 }
+
+// ---- transactional email via Brevo HTTPS API (no SMTP; works on Render free). No-op until BREVO_API_KEY and MAIL_FROM are set. ----
+async function sendMail(to, subject, text) {
+  if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM || !to) return false;
+  try {
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'content-type': 'application/json', 'api-key': process.env.BREVO_API_KEY }, body: JSON.stringify({ sender: { email: process.env.MAIL_FROM, name: 'Tuning Stars' }, to: [{ email: to }], subject, textContent: text }) });
+    if (!r.ok) { console.error('mail failed:', r.status, (await r.text()).slice(0, 200)); return false; }
+    return true;
+  } catch (e) { console.error('mail failed:', e.message); return false; }
+}
+const fmtUsd = v => 'US$' + (Math.round((+v || 0) * 100) / 100).toLocaleString('en-US');
+function mailMember(memberId, subject, text) { const m = q1('SELECT * FROM members WHERE id=?', memberId); if (!m) return Promise.resolve(false); const u = q1('SELECT email FROM users WHERE id=?', m.user_id); return sendMail(u && u.email, subject, text); }
 
 // ---- referral: tiered: 1% each for invitees 1-50, then halving every 50 (cap REF_CAP_PCT, default 75) the referrer's next renewal (cap 50%) ----
 const digits = p => (p || '').replace(/\D/g, '');
@@ -1101,6 +1116,7 @@ route('POST', '/api/review-scores', async (c) => {
 });
 route('GET', '/healthz', async (c) => { c.res.writeHead(200); c.res.end('ok'); });
 route('GET', '/api/persist-status', async (c) => jres(c.res, apiOk(c.req) ? 200 : 401, apiOk(c.req) ? persist.status() : { error: 'unauthorized' }));
+route('GET', '/api/gemini-check', async (c) => { if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' }); if (!process.env.GEMINI_API_KEY) return jres(c.res, 200, { configured: false }); try { const r = await fetch(`${GBASE}/v1beta/models?key=${process.env.GEMINI_API_KEY}&pageSize=50`); const t = await r.text(); if (!r.ok) return jres(c.res, 200, { configured: true, ok: false, status: r.status, error: t.slice(0, 300) }); const j = JSON.parse(t); return jres(c.res, 200, { configured: true, ok: true, current: MODEL_G, models: (j.models || []).map(x => x.name).filter(n => /gemini/.test(n)).slice(0, 30) }); } catch (e) { return jres(c.res, 200, { configured: true, ok: false, error: e.message }); } });
 
 http.createServer(async (req, res) => {
   try {
