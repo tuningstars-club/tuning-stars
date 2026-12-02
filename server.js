@@ -284,9 +284,9 @@ ${outline('SCAN TO VERIFY', 290, 258, 10, '#cfd8ea', { ls: 2 })}${srow}</svg>`;
 async function stickerHtml(m) { return await stickerSvg(m, false); }
 function carTitle(m) { return [m.year, m.make, m.model].filter(Boolean).join(' ') || 'Car (details pending)'; }
 const CATS = ['Body & paint', 'Wheels & tyres', 'Engine & performance', 'Suspension', 'Lighting', 'Audio & interior', 'Exhaust', 'Other'];
-// ---- score v3: 0-1000. car base 300 (AI-judged stock class/prestige), mods 500 (per-mod quality x category weight, 0.7 decay inside a category, soft curve), fit 100, proof 100, originality 50, profile 50 ----
+// ---- score v3: 0-1000. car base 300 (AI-judged stock class/prestige), mods 400 (per-mod quality x category weight, 0.7 decay inside a category, soft curve), fit 100, proof 100, originality 50, profile 50 ----
 const CATW = { 'Body & paint': 20, 'Engine & performance': 14, 'Audio & interior': 14, 'Wheels & tyres': 12, 'Suspension': 12, 'Exhaust': 10, 'Lighting': 6, 'Other': 2 };
-const OTHER_CAP = 10, MODS_MAX = 500, CURVE = 60, DECAY = 0.7;
+const OTHER_CAP = 10, MODS_MAX = 400, CURVE = 60, DECAY = 0.7;
 function modsRaw(mods) { // mods: [{category, q}] q 0-100
   const by = {}; for (const x of mods) (by[CATW[x.category] ? x.category : 'Other'] ||= []).push(Math.max(0, Math.min(100, +x.q || 0)));
   let raw = 0; for (const [c, qs] of Object.entries(by)) { qs.sort((a, b) => b - a); let part = 0; qs.forEach((v, i) => { part += CATW[c] * v / 100 * Math.pow(DECAY, i); }); raw += c === 'Other' ? Math.min(OTHER_CAP, part) : part; }
@@ -788,7 +788,8 @@ Please print a proof first. I will test-scan the QR with a phone before you prin
 route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1>${tr('How ranking works')}</h1>
 <p>Every car gets one score from 0 to 1000, shown with one decimal. The same rules apply to everyone. Your sticker number, premium or not, never changes your score or your place.</p>
 <div class="card"><h2>Points (total 1000)</h2><table><tr><th>Part</th><th>Points</th></tr>
-<tr><td>Modifications: quality of each modification, from the review (see how they count below)</td><td>up to 700</td></tr>
+<tr><td>Car base: the stock car's class, performance and prestige, from the review</td><td>up to 300</td></tr>
+<tr><td>Modifications: quality of each modification, from the review (see how they count below)</td><td>up to 400</td></tr>
 <tr><td>Fit: how well the modifications suit the car and each other</td><td>100</td></tr>
 <tr><td>Proof: live photos of your modifications and of your car</td><td>100</td></tr>
 <tr><td>Originality</td><td>50</td></tr>
@@ -797,7 +798,7 @@ route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1
 <li>Each modification gets a quality from 0 to 100 from the review.</li>
 <li>It is worth that share of its category weight: Body & paint 20, Engine & performance 14, Audio & interior 14, Wheels & tyres 12, Suspension 12, Exhaust 10, Lighting 6, Other 2 (Other is capped at 10 in total).</li>
 <li>In the same category, your best modification counts fully, the second counts 70%, the third 49%, and so on. Ten small parts in one category cannot beat a few good ones in different categories.</li>
-<li>The total is then curved, so every modification adds something but nobody reaches the maximum: modification points = 700 × (1 − e^(−total ÷ 60)).</li></ul></div>
+<li>The total is then curved, so every modification adds something but nobody reaches the maximum: modification points = 400 × (1 − e^(−total ÷ 60)).</li></ul></div>
 <div class="card"><h2>Rules</h2><ul>
 <li>A car with no visible modification scores 100 at most.</li>
 <li>A modification whose photo does not show what is written gets 0 points.</li>

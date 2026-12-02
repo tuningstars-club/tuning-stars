@@ -30,7 +30,12 @@ async function restore(dbPath) {
     for (const row of r.rows) parts.push(Buffer.from(row[1].base64, 'base64'));
   }
   fs.mkdirSync(path.dirname(dbPath), { recursive: true });
-  fs.writeFileSync(dbPath, Buffer.concat(parts)); return 'restored ' + n + ' chunks';
+  const buf = Buffer.concat(parts);
+  fs.writeFileSync(dbPath, buf);
+  const chk = new (require('node:sqlite').DatabaseSync)(dbPath);
+  const rows = chk.prepare('SELECT COUNT(*) c FROM users').get().c; chk.close();
+  if (rows < 1) { fs.rmSync(dbPath, { force: true }); throw new Error('restored snapshot has no users - refusing to start empty'); }
+  return 'restored ' + n + ' chunks, ' + rows + ' users';
 }
 let last = new Map(), timer = null, running = false, dirty = false, db = null, dbPath = '', lastOk = null;
 async function snapshot() {
@@ -42,8 +47,12 @@ async function snapshot() {
     const n = Math.ceil(buf.length / CHUNK); const ch = [];
     for (let i = 0; i < n; i++) { const b = buf.subarray(i * CHUNK, (i + 1) * CHUNK); const h = crypto.createHash('sha1').update(b).digest('hex'); if (last.get(i) !== h) ch.push([i, h, b]); }
     await pipe(SCHEMA);
+    let localMembers = 0; try { localMembers = db.prepare('SELECT COUNT(*) c FROM members').get().c; } catch (e) {}
+    const [meta] = await pipe([["SELECT v FROM snap_meta WHERE k='members'"]]);
+    const remoteMembers = meta && meta.rows.length ? +meta.rows[0][0].value || 0 : 0;
+    if (localMembers === 0 && remoteMembers > 0) { console.error('snapshot aborted: local members=0 but remote has ' + remoteMembers + ' - not clobbering'); last = new Map(); return; }
     for (let i = 0; i < ch.length; i += 3) await pipe(ch.slice(i, i + 3).map(([k, h, b]) => ['INSERT OR REPLACE INTO snap_chunks(i,h,data) VALUES(?,?,?)', [k, h, b]]));
-    await pipe([['DELETE FROM snap_chunks WHERE i >= ?', [n]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('count',?)", [String(n)]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('at',?)", [new Date().toISOString()]]]);
+    await pipe([['DELETE FROM snap_chunks WHERE i >= ?', [n]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('count',?)", [String(n)]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('at',?)", [new Date().toISOString()]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('members',?)", [String(localMembers)]]]);
     ch.forEach(([k, h]) => last.set(k, h)); lastOk = new Date().toISOString();
   } catch (e) { console.error('snapshot failed:', e.message); dirty = true; last = new Map(); } finally { running = false; }
   if (dirty) schedule(15000);
