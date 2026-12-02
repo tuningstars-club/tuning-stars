@@ -17,7 +17,7 @@ const WA = (process.env.WHATSAPP_NUMBER || '').replace(/\D/g, '');
 const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'tuningstars.club@proton.me';
 const mailLink = (sub = '') => `mailto:${CONTACT_EMAIL}${sub ? '?subject=' + encodeURIComponent(sub) : ''}`;
 const waLink = (t = '') => WA ? `https://wa.me/${WA}${t ? '?text=' + encodeURIComponent(t) : ''}` : '';
-const HOLD_HOURS = 48; // used only after the buyer clicked Pay, while the club confirms the payment
+const HOLD_HOURS = process.env.EO_WEBHOOK_TOKEN ? 3 : 48; // used only after the buyer clicked Pay, while the club confirms the payment
 const HOLD_MIN = 30; // short hold while the buyer is on the payment step
 const PAY_URL = process.env.PAY_URL || '';
 fs.mkdirSync(DATA, { recursive: true });
