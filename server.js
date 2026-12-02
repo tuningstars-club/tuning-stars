@@ -28,6 +28,8 @@ CREATE TABLE IF NOT EXISTS members(id INTEGER PRIMARY KEY, user_id INTEGER UNIQU
 CREATE TABLE IF NOT EXISTS mods(id INTEGER PRIMARY KEY, member_id INTEGER, title TEXT, description TEXT, category TEXT, score INTEGER, reason TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS photos(id INTEGER PRIMARY KEY, member_id INTEGER, mod_id INTEGER, mime TEXT, data BLOB, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS ratings(member_id INTEGER PRIMARY KEY, overall INTEGER, summary TEXT, source TEXT, at TEXT);
+CREATE TABLE IF NOT EXISTS auction_cfg(number INTEGER PRIMARY KEY, start_bid INTEGER);
+CREATE TABLE IF NOT EXISTS bids(id INTEGER PRIMARY KEY, number INTEGER, name TEXT, email TEXT, amount INTEGER, status TEXT DEFAULT 'open', created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS resets(hash TEXT PRIMARY KEY, user_id INTEGER, expires TEXT);
 CREATE TABLE IF NOT EXISTS reports(id INTEGER PRIMARY KEY, number INTEGER, member_id INTEGER, message TEXT, contact TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, member_id INTEGER, amount INTEGER, currency TEXT DEFAULT 'USD', status TEXT DEFAULT 'pending', method TEXT, ref TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
@@ -37,6 +39,7 @@ const q = (sql, ...a) => db.prepare(sql).all(...a);
 const q1 = (sql, ...a) => db.prepare(sql).get(...a);
 const run = (sql, ...a) => db.prepare(sql).run(...a);
 for (const col of ['show_phone INTEGER DEFAULT 0', 'show_email INTEGER DEFAULT 0', 'contact TEXT', 'show_contact INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE members ADD COLUMN ' + col); } catch (e) { /* exists */ } }
+try { db.exec('ALTER TABLE bids ADD COLUMN contact TEXT'); } catch (e) { /* exists */ }
 
 // ---------- numbers & pricing ----------
 const TIER1 = new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -47,12 +50,15 @@ function buildPatterns() {
   return new Set(c.slice(0, 70));
 }
 const PATTERN = buildPatterns();
-function tierOf(n) { return TIER1.has(n) ? { name: 'Platinum', price: 100 } : LUCKY.has(n) ? { name: 'Lucky', price: 50 } : PATTERN.has(n) ? { name: 'Pattern', price: 25 } : { name: 'Standard', price: 10 }; }
+const AUCTION_START = +process.env.PREMIUM_PRICE || 5000;
+const startBid = n => { const r = q1('SELECT start_bid FROM auction_cfg WHERE number=?', n); return r ? r.start_bid : AUCTION_START; };
+function tierOf(n) { return TIER1.has(n) ? { name: 'Premium', price: startBid(n) } : LUCKY.has(n) ? { name: 'Lucky', price: 50 } : PATTERN.has(n) ? { name: 'Pattern', price: 25 } : { name: 'Standard', price: 10 }; }
 const fmtNum = n => '#' + String(n).padStart(6, '0');
 function numState(n) {
   const m = q1('SELECT * FROM members WHERE number=?', n);
-  if (!m) return 'free';
+  if (!m) return TIER1.has(n) ? 'auction' : 'free';
   if (m.status === 'active') return 'taken';
+  if (TIER1.has(n)) return 'auction';
   if (m.hold_until && m.hold_until > new Date().toISOString()) return 'held';
   return 'free'; // expired hold
 }
@@ -86,7 +92,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:9px 6px;border-bottom:1p
 function page(title, body, user, extra = '') {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${h(title)} - Tuning Stars</title><style>${CSS}</style></head><body>
 <header><a class="logo" href="/">TUNING <b>STARS</b> &#9733;</a><nav><a href="/numbers">Pick a number</a><a href="/leaderboard">Leaderboard</a><a href="/verify">Verify a sticker</a>${user ? `<a href="/me">My car</a>${isAdmin(user) ? '<a href="/admin">Admin</a>' : ''}<a href="/password">Password</a><a href="/logout">Log out</a>` : '<a href="/login">Log in</a><a class="btn" href="/signup">Join</a>'}</nav></header>
-<main>${body}</main><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">Tuning Stars is a community sticker club. Ratings come from the Tuning Stars AI review of the photos and descriptions members upload, run in batches, not instantly.<br><a href="/terms">Terms &amp; privacy (draft)</a> | <a href="/guide">Photo guide</a>| <a href="${mailLink()}">Contact: ${CONTACT_EMAIL}</a>${WA ? ` | <a href="${waLink()}">WhatsApp</a>` : ''}</footer>${extra}</body></html>`;
+<main>${body}</main><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">Tuning Stars is a community sticker club. Ratings come from the Tuning Stars AI review of the photos and descriptions members upload, run in batches, not instantly.<br><a href="/terms">Terms &amp; privacy (draft)</a> | <a href="/guide">Photo guide</a> | <a href="${mailLink()}">Contact: ${CONTACT_EMAIL}</a>${WA ? ` | <a href="${waLink()}">WhatsApp</a>` : ''}</footer>${extra}</body></html>`;
 }
 const imgUrl = id => `/img/${id}`;
 async function qrSvg(token) { return QRCode.toString(`${BASE}/v/${token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }); }
@@ -222,17 +228,57 @@ route('GET', '/', async (c) => {
 <h2>How it works</h2><ol><li>Create an account and pick an available number.</li><li>Add your car details and photos. List every modification and photograph it.</li><li>Pay the membership. Your sticker and QR are activated.</li><li>Our AI judge scores your car and each modification. The best cars rise on the leaderboard.</li></ol>
 <h2>Top cars</h2>${top.length ? `<table>${top.map((m, i) => `<tr><td>${i + 1}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}</td><td class="score">${m.overall}</td></tr>`).join('')}</table>` : '<p class="mut">No rated cars yet. Be the first.</p>'}`, c.user));
 });
+function auctionCard(n) {
+  const taken = numState(n) === 'taken'; const cnt = q1(`SELECT count(*) k FROM bids WHERE number=? AND status='open'`, n).k;
+  return `<div class="card"><span class="num" style="font-size:30px">${fmtNum(n)}</span> <span class="pill">Premium</span> <b>US$${startBid(n).toLocaleString()}</b>${taken ? '<br><span class="pill bad">Sold</span>' : `<p class="mut">Numbers 1 to 10 are premium numbers at a fixed price, one per car. Send a reservation request. The club replies by email to confirm the number is still free and to explain how to pay. The number is yours only after the club confirms your payment. Sending a request charges nothing and does not hold the number.</p>
+<form method="post" action="/bid"><input type="hidden" name="number" value="${n}"><label>Your name</label><input name="name" required maxlength="80"><label>Email (the club replies here, never shown publicly)</label><input name="email" type="email" required maxlength="120"><label>Phone or WhatsApp (private, optional)</label><input name="contact" maxlength="60"><button>Send reservation request</button></form>`}</div>`;
+}
+function auctionList() { return `<div class="card"><h2>Premium numbers 1 to 10</h2><p class="mut">Fixed price per number in US$. Tap a number to send a reservation request.</p>${[...TIER1].sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'taken' ? 'bad' : 'ok'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}${numState(x) === 'taken' ? ' sold' : ' &middot; $' + startBid(x).toLocaleString()}</a>`).join(' ')}</div>`; }
+route('POST', '/bid', async (c) => {
+  const f = await form(c.req); const n = parseInt(f.number, 10); const email = (f.email || '').trim().toLowerCase();
+  if (!TIER1.has(n) || numState(n) === 'taken') return redirect(c.res, '/numbers');
+  if (!throttle('bid' + c.req.socket.remoteAddress, 8, 3600e3)) return html(c.res, page('Reserve', '<h1>Too many requests</h1><p>Try again later.</p>', c.user), 429);
+  if (!/^\S+@\S+\.\S+$/.test(email) || !(f.name || '').trim()) return html(c.res, page('Reserve', `<h1>Check your request</h1><p class="notice err">A name and a valid email are needed.</p><p><a class="btn" href="/numbers?n=${n}">Back</a></p>`, c.user), 400);
+  run('INSERT INTO bids(number,name,email,amount,contact) VALUES(?,?,?,?,?)', n, f.name.trim().slice(0, 80), email, startBid(n), (f.contact || '').trim().slice(0, 60));
+  html(c.res, page('Request received', `<h1>Request received</h1><div class="card"><p>Thank you. Your request for ${fmtNum(n)} (US$${startBid(n).toLocaleString()}) was recorded. The club will email you at ${h(email)} to confirm availability and payment. Nothing is charged and the number is not yours until the club confirms your payment.</p><p><a class="btn" href="/numbers">Back to numbers</a></p></div>`, c.user));
+});
+function auctionAdmin(c) {
+  const err = c.url.searchParams.get('aerr');
+  const rows = [...TIER1].sort((a, b) => a - b).map(n => {
+    const taken = numState(n) === 'taken'; const bs = q('SELECT * FROM bids WHERE number=? ORDER BY amount DESC, id', n);
+    return `<tr><td class="num">${fmtNum(n)}<br>${taken ? '<span class="pill bad">sold</span>' : '<span class="pill ok">open</span>'}</td><td><form method="post" action="/admin/startbid" style="display:flex;gap:6px"><input type="hidden" name="number" value="${n}"><input name="amount" type="number" min="1" value="${startBid(n)}" style="width:110px;margin:0"><button class="alt">Set price</button></form></td><td>${bs.map(b => `<div style="border-top:1px solid var(--line);padding:6px 0">${h(b.name)} (${h(b.email)}${b.contact ? ', ' + h(b.contact) : ''}) US$${b.amount.toLocaleString()} <span class="mut">${h((b.created || '').slice(0, 16))} ${h(b.status)}</span>${taken || b.status === 'awarded' ? '' : `<form method="post" action="/admin/award" style="display:flex;gap:6px;margin-top:4px"><input type="hidden" name="bid" value="${b.id}"><input name="ref" placeholder="payment ref (after payment)" required style="margin:0"><button>Assign number (payment received)</button></form>`}</div>`).join('') || '<span class="mut">No requests</span>'}</td></tr>`;
+  }).join('');
+  return `<div class="card"><h2>Premium numbers 1-10</h2>${err ? msg(err, true) : ''}<p class="mut">Default price US$${AUCTION_START.toLocaleString()} (env PREMIUM_PRICE), change per number below. Reply to the requester by email, receive payment yourself, then press Assign. The buyer must already have a normal account with the same email as the request (ask them to sign up first). Assigning makes the number theirs and active.</p><table><tr><th>No.</th><th>Price (US$)</th><th>Reservation requests</th></tr>${rows}</table></div>`;
+}
+route('POST', '/admin/startbid', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); const n = parseInt(f.number, 10), a = parseInt(f.amount, 10);
+  if (TIER1.has(n) && a >= 1 && a <= 10000000) run('INSERT INTO auction_cfg(number,start_bid) VALUES(?,?) ON CONFLICT(number) DO UPDATE SET start_bid=excluded.start_bid', n, a);
+  redirect(c.res, '/admin');
+});
+route('POST', '/admin/award', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); const b = q1('SELECT * FROM bids WHERE id=?', +f.bid);
+  const bad = t => redirect(c.res, '/admin?aerr=' + encodeURIComponent(t));
+  if (!b || numState(b.number) === 'taken') return bad('Request not found or number already sold.');
+  const u = q1('SELECT * FROM users WHERE lower(email)=?', b.email); if (!u) return bad('No account with ' + b.email + '. Ask the buyer to sign up with that email first.');
+  if (q1('SELECT 1 FROM members WHERE user_id=?', u.id)) return bad('That account already has a number.');
+  run(`DELETE FROM members WHERE number=? AND status<>'active'`, b.number);
+  const r = run(`INSERT INTO members(user_id,number,price,token,show_name) VALUES(?,?,?,?,?)`, u.id, b.number, b.amount, crypto.randomBytes(12).toString('base64url'), u.name.split(' ')[0]);
+  run('INSERT INTO orders(member_id,amount) VALUES(?,?)', r.lastInsertRowid, b.amount); activate(Number(r.lastInsertRowid), 'auction', (f.ref || '').slice(0, 80));
+  run(`UPDATE bids SET status='awarded' WHERE id=?`, b.id); run(`UPDATE bids SET status='closed' WHERE number=? AND id<>?`, b.number, b.id);
+  redirect(c.res, '/admin');
+});
 route('GET', '/numbers', async (c) => {
   sweepHolds();
   const n = parseInt(c.url.searchParams.get('n'), 10);
   let res = '';
   if (c.url.searchParams.has('n')) {
     if (!(n >= 1 && n <= MAX_CARS)) res = msg(`Choose a number between 1 and ${MAX_CARS}.`, true);
+    else if (TIER1.has(n)) res = auctionCard(n);
     else { const t = tierOf(n), st = numState(n); res = `<div class="card"><span class="num" style="font-size:30px">${fmtNum(n)}</span> <span class="pill">${t.name}</span> <b>US$${t.price}/year</b><br>${st === 'free' ? `<span class="pill ok">Available</span> <a class="btn" href="/join?number=${n}">Take this number</a>` : st === 'held' ? '<span class="pill bad">Reserved by someone, waiting for payment</span>' : '<span class="pill bad">Taken</span>'}</div>`; }
   }
   const list = (set, name, price) => `<div class="card"><h2>${name} <span class="mut">US$${price}</span></h2>${[...set].sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'free' ? 'ok' : 'bad'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}</a>`).join(' ')}</div>`;
   html(c.res, page('Numbers', `<h1>Pick your number</h1><form method="get"><label>Number (1 - ${MAX_CARS.toLocaleString()})</label><input name="n" type="number" min="1" max="${MAX_CARS}" value="${isNaN(n) ? '' : n}" required><button>Check availability</button></form>${res}
-<p class="notice">Green = available. Red = taken or reserved. A reserved number is held for ${HOLD_HOURS} hours for payment, then released. Any number not in the lists below is Standard, US$10.</p>${list(TIER1, 'Platinum (1-10)', 100)}${list(LUCKY, 'Lucky numbers', 50)}${list(PATTERN, 'Pattern numbers', 25)}`, c.user));
+<p class="notice">Green = available. Red = taken or reserved. A reserved number is held for ${HOLD_HOURS} hours for payment, then released. Any number not in the lists below is Standard, US$10.</p>${auctionList()}${list(LUCKY, 'Lucky numbers', 50)}${list(PATTERN, 'Pattern numbers', 25)}`, c.user));
 });
 route('GET', '/signup', async (c) => html(c.res, page('Join', signupForm(), c.user)));
 const signupForm = (e = '', v = {}) => `<h1>Create your account</h1>${msg(e, true)}<form method="post" class="card"><label>Full name</label><input name="name" required maxlength="80" value="${h(v.name)}"><label>Email</label><input name="email" type="email" required value="${h(v.email)}"><label>Phone / WhatsApp (private, only the club admin sees it)</label><input name="phone" required maxlength="30" value="${h(v.phone)}"><label>Password (min 8 characters)</label><input name="password" type="password" minlength="8" required>
@@ -262,7 +308,7 @@ route('GET', '/join', async (c) => {
   const n = parseInt(c.url.searchParams.get('number'), 10);
   const mine = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
   if (mine) return redirect(c.res, '/me');
-  if (!(n >= 1 && n <= MAX_CARS)) return redirect(c.res, '/numbers');
+  if (!(n >= 1 && n <= MAX_CARS) || TIER1.has(n)) return redirect(c.res, '/numbers' + (TIER1.has(n) ? '?n=' + n : ''));
   const t = tierOf(n);
   if (numState(n) !== 'free') return html(c.res, page('Taken', `<h1>${fmtNum(n)} is not available</h1><p><a class="btn" href="/numbers">Choose another number</a></p>`, c.user));
   html(c.res, page('Confirm', `<h1>Confirm ${fmtNum(n)}</h1><div class="card"><span class="pill">${t.name}</span> <b>US$${t.price} / year</b>, sticker included.<p class="mut">We hold this number for you for ${HOLD_HOURS} hours. It becomes yours when payment is confirmed.</p><form method="post"><input type="hidden" name="number" value="${n}"><button>Reserve ${fmtNum(n)}</button></form></div>`, c.user));
@@ -271,7 +317,7 @@ route('POST', '/join', async (c) => {
   if (!need(c)) return; sweepHolds();
   const f = await form(c.req); const n = parseInt(f.number, 10);
   if (q1('SELECT 1 FROM members WHERE user_id=?', c.user.id)) return redirect(c.res, '/me');
-  if (!(n >= 1 && n <= MAX_CARS) || numState(n) !== 'free') return redirect(c.res, '/numbers?n=' + n);
+  if (!(n >= 1 && n <= MAX_CARS) || numState(n) !== 'free' || TIER1.has(n)) return redirect(c.res, '/numbers?n=' + n);
   const t = tierOf(n); const hold = new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString();
   try {
     run('DELETE FROM members WHERE number=? AND status=?', n, 'reserved');
@@ -442,7 +488,7 @@ route('GET', '/terms', async (c) => html(c.res, page('Terms & privacy', `<h1>Ter
 <div class="card"><h2>5. Where data is kept</h2><p>The site runs on Render (servers in Germany) and the database snapshot is stored on Turso (Frankfurt, Germany). If you are in Nigeria or another country, your data is therefore transferred abroad. These providers act as our processors. AI review of your car description and photos may be done with an AI service; if so, only the car content (not your name, email or phone) is sent.</p></div>
 <div class="card"><h2>6. How long we keep it</h2><p>While your membership is active and for as long as your account exists. When you delete your account, your profile, photos, ratings and account data are removed from the live database. Backup snapshots are overwritten within minutes. Payment records the club must keep for accounting may be kept in the club's own books.</p></div>
 <div class="card"><h2>7. Your rights (Nigeria Data Protection Act 2023 and similar laws)</h2><p>You may ask to see, correct or delete your data, withdraw consent, and object to processing. <b>Delete your account and all your data yourself</b> from the "My car" page ("Delete my account and data"). For anything else, email the club at <a href="${mailLink()}">${CONTACT_EMAIL}</a>. You may also complain to the Nigeria Data Protection Commission. Members from other countries keep the rights their own law gives them.</p></div>
-<div class="card"><h2>8. Membership terms</h2><ul><li>One sticker number belongs to one car and one member. Numbers cannot be transferred without the club's approval.</li><li>A number is reserved for ${HOLD_HOURS} hours until payment is confirmed. The club confirms payment by hand for now.</li><li>Membership is for one year from the payment date. Prices shown on the site are in US dollars.</li><li>You must only upload content you own, about your own car. Fake, stolen or misleading content can lead to removal without refund.</li><li>The sticker and QR are the club's genuine mark. Copying or selling fake stickers is not allowed and may be reported.</li></ul></div>
+<div class="card"><h2>8. Membership terms</h2><ul><li>One sticker number belongs to one car and one member. Numbers cannot be transferred without the club's approval.</li><li>Numbers 1 to 10 are premium numbers at a fixed price shown on the site. A reservation request is not a purchase and does not hold the number. Nothing is owed until the club confirms and you pay. Your name, email and contact in a request are stored to handle it and are visible only to the club admin.</li><li>A number is reserved for ${HOLD_HOURS} hours until payment is confirmed. The club confirms payment by hand for now.</li><li>Membership is for one year from the payment date. Prices shown on the site are in US dollars.</li><li>You must only upload content you own, about your own car. Fake, stolen or misleading content can lead to removal without refund.</li><li>The sticker and QR are the club's genuine mark. Copying or selling fake stickers is not allowed and may be reported.</li></ul></div>
 <div class="card"><h2>9. Contact</h2><p>Email: <a href="${mailLink()}">${CONTACT_EMAIL}</a> (this address is shown publicly on the site).</p></div>`, c.user)));
 route('GET', '/guide', async (c) => html(c.res, page('Photo guide', `<h1>Photo guide and examples</h1>
 <p class="notice"><b>ILLUSTRATIVE EXAMPLES.</b> Everything on this page is sample text to show you how to fill in your profile. These are not real members, real cars or real ratings.</p>
@@ -466,6 +512,7 @@ route('GET', '/admin', async (c) => {
 <p class="notice">Review queue: ${queue().length} waiting. AI judge: ${ratingSource() === 'basic' ? 'batch review (no live key)' : ratingSource()}. Kashier: ${process.env.KASHIER_MERCHANT_ID ? 'credentials set (' + (process.env.KASHIER_MODE || 'test') + ')' : 'not configured'}.</p>
 <div class="card"><h2>Members</h2><table><tr><th>No.</th><th>Member</th><th>Car</th><th>Status</th><th>Score</th><th></th></tr>${ms.map(m => `<tr><td class="num">${fmtNum(m.number)}<br>US$${m.price}</td><td>${h(m.name)}<br>${h(m.email)}<br>${h(m.phone)}</td><td>${h(carTitle(m))}<br>${h(m.city || '')}</td><td>${h(m.status)}${m.hidden ? ' (hidden)' : ''}</td><td>${m.overall ?? ''}</td><td>
 ${m.status !== 'active' ? `<form method="post" action="/admin/paid/${m.id}"><input name="ref" placeholder="payment ref" style="margin:0 0 4px"><button>Mark as paid</button></form>` : ''}<form method="post" action="/admin/rate/${m.id}"><button class="alt">Re-rate</button></form><form method="post" action="/admin/reset/${m.user_id}"><button class="alt">Reset link</button></form><form method="post" action="/admin/hide/${m.id}"><button class="alt">${m.hidden ? 'Unhide' : 'Hide'}</button></form></td></tr>`).join('')}</table></div>
+${auctionAdmin(c)}
 <div class="card"><h2>Fake reports</h2><table>${rep.map(r => `<tr><td>${h(r.created)}</td><td>${r.number ? fmtNum(r.number) : 'unknown code'}</td><td>${h(r.message)}</td><td>${h(r.contact)}</td></tr>`).join('') || '<tr><td>None</td></tr>'}</table></div>`, c.user));
 });
 route('POST', '/admin/paid/:id', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req); activate(+c.p.id, 'manual', (f.ref || '').slice(0, 80)); redirect(c.res, '/admin'); });
