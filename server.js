@@ -606,11 +606,20 @@ route('GET', '/verify', async (c) => {
 });
 route('GET', '/leaderboard', async (c) => {
   const cat = CATS.includes(c.url.searchParams.get('cat')) ? c.url.searchParams.get('cat') : null;
-  const cs = lbCountries(); const cq = (c.url.searchParams.get('country') || '').trim().toLowerCase(); const country = cs.find(x => x.c.toLowerCase() === cq)?.c || null;
+  const cs = lbCountries(); const cnt = Object.fromEntries(cs.map(x => [x.c.toLowerCase(), x.n]));
+  const pc = c.url.searchParams.get('country'); let cq = (pc || '').trim().toLowerCase(), auto = false, detected = null;
+  if (pc === null) {
+    const iso = String(c.req.headers['cf-ipcountry'] || '').toUpperCase();
+    if (/^[A-Z]{2}$/.test(iso) && iso !== 'XX' && iso !== 'T1') { try { detected = new Intl.DisplayNames(['en'], { type: 'region' }).of(iso); } catch { /* ignore */ } }
+    if (!detected && c.user) detected = q1('SELECT country FROM users WHERE id=?', c.user.id)?.country || null;
+    const hit = detected && COUNTRIES.find(x => x.toLowerCase() === detected.toLowerCase());
+    if (hit && cnt[hit.toLowerCase()]) { cq = hit.toLowerCase(); auto = true; }
+  }
+  const country = cq === 'all' ? null : (COUNTRIES.find(x => x.toLowerCase() === cq) || null);
   const rows = lbRows(cat, country);
-  const link = (cat2, co2) => '/leaderboard' + ((cat2 || co2) ? '?' + [cat2 ? 'cat=' + encodeURIComponent(cat2) : '', co2 ? 'country=' + encodeURIComponent(co2) : ''].filter(Boolean).join('&') : '');
+  const link = (cat2, co2) => '/leaderboard?' + [cat2 ? 'cat=' + encodeURIComponent(cat2) : '', 'country=' + encodeURIComponent(co2 || 'all')].filter(Boolean).join('&');
   html(c.res, page('Leaderboard', `<h1>${tr('Leaderboard')}${country ? ' - ' + h(country) : ' - ' + tr('Worldwide')}</h1><p>${['', ...CATS].map(x => `<a class="pill ${(x || null) === cat ? 'ok' : ''}" style="text-decoration:none;margin:2px" href="${link(x, country)}">${x || tr('Overall')}</a>`).join(' ')}</p>
-<p><span class="mut">${tr('Where:')}</span> <a class="pill ${!country ? 'ok' : ''}" style="text-decoration:none;margin:2px" href="${link(cat, '')}">${tr('Worldwide')}</a> ${cs.map(x => `<a class="pill ${country === x.c ? 'ok' : ''}" style="text-decoration:none;margin:2px" href="${link(cat, x.c)}">${h(x.c)} (${x.n})</a>`).join(' ')}</p>
+<form method="get" action="/leaderboard" class="card" style="padding:10px 14px"><label>${tr('Where:')}</label>${cat ? `<input type="hidden" name="cat" value="${h(cat)}">` : ''}<select name="country" onchange="this.form.submit()"><option value="all"${!country ? ' selected' : ''}>${tr('Worldwide')}</option>${COUNTRIES.map(x => `<option value="${h(x)}"${country === x ? ' selected' : ''}>${h(x)}${cnt[x.toLowerCase()] ? ' (' + cnt[x.toLowerCase()] + ')' : ''}</option>`).join('')}</select> <noscript><button class="btn" type="submit">OK</button></noscript>${auto ? `<p class="mut" style="margin:6px 0 0">${tr('Showing your country, detected automatically. Pick Worldwide to see everyone.')}</p>` : ''}</form>
 ${rows.length ? `<table><tr><th>#</th><th></th><th>${tr('Car')}</th><th>${cat ? tr('Best mod') : tr('Score')}</th></tr>${rows.map((m, i) => `<tr><td>${i + 1}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}<br><span class="mut">${owner(m)}${m.city ? ', ' + h(m.city) : ''}${m.country ? ', ' + h(m.country) : ''}</span></td><td class="score">${cat ? m.cscore : m.overall}${cat ? `<br><span class="mut" style="font-size:12px;font-weight:400">${h(m.ctitle)}</span>` : ''}</td></tr>`).join('')}</table>` : `<p class="mut">${tr('No rated cars here yet.')}</p>`}<p class="notice">${t2('lb_note')}</p>`, c.user));
 });
 route('GET', '/sticker/:token.svg', async (c) => {
