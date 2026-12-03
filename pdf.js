@@ -96,6 +96,7 @@ function svgToOps(svg) {
   const gradIds = Object.keys(defs.gradients);
   const shName = id => '/Sh' + gradIds.indexOf(id);
   let ops = '';
+  const images = [];
   const stk = [[1, 0, 0, 1, 0, 0]];
   const fstk = [null]; // inherited fill
   const cur = () => stk[stk.length - 1];
@@ -150,7 +151,7 @@ function svgToOps(svg) {
     ops += `q ${num(r)} ${num(g)} ${num(b)} rg BT /F1 ${num(fs)} Tf 1 0 0 -1 ${num(x)} ${num(y)} Tm (${escPdf(txt)}) Tj ET Q `;
     return '';
   });
-  const tagRe = /<(\/?)(svg|g|rect|path|polygon)\b([^>]*?)(\/?)>/g;
+  const tagRe = /<(\/?)(svg|g|rect|path|polygon|image)\b([^>]*?)(\/?)>/g;
   let t;
   while ((t = tagRe.exec(body))) {
     const [, close, tag, rawA, selfClose] = t;
@@ -170,6 +171,17 @@ function svgToOps(svg) {
       stk.push(m); fstk.push(a.fill !== undefined ? a.fill : curFill()); continue;
     }
     if (tag === 'g') { let m = cur(); if (a.transform) m = mul(m, parseTransform(a.transform)); stk.push(m); fstk.push(a.fill !== undefined ? a.fill : curFill()); if (!selfClose) continue; }
+    if (tag === 'image') {
+      const href = a.href || a['xlink:href'] || '';
+      const mm = href.match(/^data:image\/(jpeg|jpg);base64,(.+)$/);
+      if (mm) {
+        const x = +a.x || 0, y = +a.y || 0, w = +a.width || 0, hgt = +a.height || 0;
+        const m2 = mul(cur(), [w, 0, 0, -hgt, x, y + hgt]);
+        images.push({ data: Buffer.from(mm[2], 'base64'), iw: +a['data-iw'] || 0, ih: +a['data-ih'] || 0 });
+        ops += `q ${m2.map(num).join(' ')} cm /Im${images.length - 1} Do Q `;
+      }
+      continue;
+    }
     const m = tag === 'g' ? cur() : (a.transform ? mul(cur(), parseTransform(a.transform)) : cur());
     if (a.fill === undefined && curFill() != null) a.fill = curFill();
     if (tag === 'rect') { a.__raw = `<rect ${rawA}>`; paintShape(roundedRectSegs(+a.x || 0, +a.y || 0, +a.width || 0, +a.height || 0, +a.rx || 0), m, a); }
@@ -184,7 +196,7 @@ function svgToOps(svg) {
   }
   // text content is inside <text>...</text>; capture it
   ops = ops; // (text bodies handled below)
-  return { ops, gradients: defs.gradients, gradIds };
+  return { ops, gradients: defs.gradients, gradIds, images };
 }
 
 function shadingFunction(stops, objNums, objects) {
@@ -212,7 +224,7 @@ function stickerPdf(svg, layout) {
   const f = layout.artWmm * PT / 600;
   const tx = (pageW - 600 * f) / 2, ty = (pageH - 300 * f) / 2;
   const M0 = [f, 0, 0, -f, tx, ty + 300 * f];
-  const { ops, gradients, gradIds } = svgToOps(svg);
+  const { ops, gradients, gradIds, images } = svgToOps(svg);
   let next = 10;
   const objNums = []; for (let i = 0; i < 40; i++) objNums.unshift(next++);
   // Shading Coords must be the gradient vector in SVG root space. The sticker SVG uses
@@ -237,7 +249,15 @@ function stickerPdf(svg, layout) {
   const objs = [];
   objs.push([1, '<< /Type /Catalog /Pages 2 0 R >>']);
   objs.push([2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
-  objs.push([3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pageW)} ${num(pageH)}] /Resources << /Shading << ${shadingEntries.join(' ')} >> /Font << /F1 9 0 R >> >> /Contents 4 0 R >>`]);
+  const imgObjs = [];
+  const imgEntries = [];
+  images.forEach((im, i) => {
+    const n = objNums.pop();
+    imgEntries.push(`/Im${i} ${n} 0 R`);
+    imgObjs.push([n, `<< /Type /XObject /Subtype /Image /Width ${im.iw} /Height ${im.ih} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.data.length} >>\nstream\n${im.data.toString('latin1')}\nendstream`]);
+  });
+  objs.push([3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${num(pageW)} ${num(pageH)}] /Resources << /Shading << ${shadingEntries.join(' ')} >> /Font << /F1 9 0 R >> ${imgEntries.length ? `/XObject << ${imgEntries.join(' ')} >>` : ''} >> /Contents 4 0 R >>`]);
+  for (const [n, body] of imgObjs) objs.push([n, body]);
   const buf = Buffer.from(content, 'latin1');
   objs.push([4, `<< /Length ${buf.length} >>\nstream\n${content}\nendstream`]);
   objs.push([9, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-BoldOblique >>']);
