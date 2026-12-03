@@ -534,9 +534,10 @@ const owner = m => h(m.show_name || 'Member');
 route('GET', '/', async (c) => {
   const active = q1(`SELECT count(*) n FROM members WHERE status='active'`).n;
   const top = withPlaces(lbRows()).slice(0, 5);
-  html(c.res, page('Home', `<h1>${tr('Your car. Your number.')} <span class="num">Backfire Stars</span> &#9733;</h1>
+  html(c.res, page('Home', `<div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-bottom:10px"><div style="flex:1 1 320px;min-width:0"><h1>${tr('Your car. Your number.')} <span class="num">Backfire Stars</span> &#9733;</h1>
 <p class="mut" style="font-size:18px">${t2('home_intro', { N: MAX_CARS.toLocaleString() })}</p>
-<p><a class="btn" href="/numbers">${tr('Pick your number')}</a> <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a> <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p>
+<p><a class="btn" href="/numbers">${tr('Pick your number')}</a> <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a> <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p></div>
+<div style="flex:1 1 300px;min-width:0;text-align:center"><a href="/numbers" aria-label="${tr('Pick your number')}"><img src="/sample-sticker.svg?v=3" width="600" height="300" alt="Example Backfire Stars sticker: number 1234, 4 stars, QR code" style="width:100%;max-width:480px;height:auto;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)"></a><p class="mut" style="font-size:13px;margin:6px 0 0">Example sticker</p></div></div>
 <div class="grid"><div class="card"><h2>US$${stdPrice()}</h2><p class="mut">${t2('price_card', { S: stdPrice(), A: tier2Price(), PF: '5,000', PT: '100,000', R: renewalPrice(), V: vsPrice().toLocaleString() })}</p></div>
 <div class="card"><h2>${active.toLocaleString()} / ${MAX_CARS.toLocaleString()}</h2><p class="mut">${tr('active members so far. Each number belongs to one car only.')}</p></div>
 <div class="card"><h2>${tr('Fake-proof')}</h2><p class="mut">${t2('fake_text')}</p></div></div>
