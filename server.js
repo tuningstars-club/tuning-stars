@@ -903,7 +903,7 @@ route('GET', '/sticker/:token.pdf', async (c) => {
   const pw = s.sheet ? s.sheet[0] : s.w, ph = s.sheet ? s.sheet[1] : s.h;
   const svg = await stickerSvg(m, true, sk);
   const caption = s.sheet ? `Tuning Stars sticker - sticker ${s.w} x ${s.h} cm centered on a ${s.sheet[0]} x ${s.sheet[1]} cm sheet - print at 100% scale` : '';
-  const pdf = stickerPdf(svg, { pageWmm: pw, pageHmm: ph, artWmm: s.w, caption, title: `Tuning Stars sticker #${m.number} - ${pw} x ${ph} cm` });
+  const pdf = stickerPdf(svg, { pageWmm: pw*10, pageHmm: ph*10, artWmm: s.w*10, caption, title: `Tuning Stars sticker #${m.number} - ${pw} x ${ph} cm` });
   c.res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="tuning-stars-sticker-${m.number}-${pw}x${ph}cm.pdf"` });
   c.res.end(pdf);
 });
