@@ -845,8 +845,8 @@ route('GET', '/print-guide', async (c) => {
     };
   }
   const mszOpts = Object.keys(STICKER_SIZES).map(k => `<option value="${k}"${k === DEFAULT_SIZE ? ' selected' : ''}>${sizeLabel(k)}</option>`).join('');
-  const mszScript = `<script>var SZDESC=${JSON.stringify(SZDESC)};var CURLANG='${L()}';
-function mszch(){var k=document.getElementById('msz').value;document.getElementById('mimg').src='/mockup-'+k+'.jpg';var e=document.getElementById('szl');if(e)e.textContent=(SZDESC[k]||{})[CURLANG]||(SZDESC[k]||{}).en||'';}
+  const mszScript = `<script>var SZDESC=${JSON.stringify(SZDESC)};var SZART=${JSON.stringify(Object.fromEntries(Object.entries(STICKER_SIZES).map(([k, v]) => [k, [v.w, v.h]])))};var CURLANG='${L()}';
+function mszch(){var k=document.getElementById('msz').value;document.getElementById('mimg').style.width=(SZART[k][0]*9)+'px';var e=document.getElementById('szl');if(e)e.textContent=((SZDESC[k]||{})[CURLANG]||(SZDESC[k]||{}).en||'')+' ';}
 mszch();</scr` + `ipt>`;
   const st = SHOPT[L()] || SHOPT.en;
   const shopBlock = '<pre id="ps" style="white-space:pre-wrap;direction:' + st[0] + ';text-align:' + st[1] + ';background:#0003;padding:12px;border-radius:8px">' + st[3] + '</pre><button type="button" class="btn alt" onclick="cp(\'ps\')">' + st[2] + '</button>';
@@ -857,9 +857,11 @@ ${pv}
 <div class="card"><h2>3. Material</h2><ul><li>Outdoor self-adhesive vinyl with permanent adhesive, plus a UV-protective laminate (gloss or matte).</li><li>Outside the glass: print as supplied. Inside the glass: ask the shop to print it mirrored on clear vinyl (second surface) with a white backing layer.</li><li>Do not use perforated (see-through) film: it breaks the QR code.</li></ul></div>
 <div class="card"><h2>4. QR code</h2><ul><li>Keep the QR at least 25 mm wide (it is about 61 mm in the file). Keep the white margin around it. Do not recolor, invert or crop it.</li><li>Ask for a proof first, and scan it with your phone before the final print.</li></ul></div>
 <div class="card"><h2>5. Text to show the print shop</h2><p>Copy and paste, or show this screen:</p>${shopBlock}</div><script>function cp(i){var t=document.getElementById(i).textContent;if(navigator.clipboard)navigator.clipboard.writeText(t);else{var r=document.createRange();r.selectNode(document.getElementById(i));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand("copy")}}</script>
-<div class="card"><h2>6. What it looks like on a car</h2><p>Example: the sticker on a rear window, at the size you choose:</p>
+<div class="card"><h2>6. The sticker</h2><p>This is the design, at the size you choose:</p>
 <p><label for="msz" style="margin-right:8px">Size</label><select id="msz" onchange="mszch()" style="width:auto;display:inline-block">${mszOpts}</select></p>
-<p><img id="mimg" src="/mockup-30x15.jpg" alt="Example sticker on a car rear window" style="width:100%;max-width:560px;border-radius:10px;border:1px solid var(--border)"></p><p class="mut" style="font-size:12px">Mockup on a real photo; the name shown is a placeholder. Car photo: MrWalkr, CC BY-SA 4.0, via Wikimedia Commons.</p></div>
+<div style="overflow-x:auto;padding:6px 0"><img id="mimg" src="/sample-sticker.svg" alt="The sticker design" style="width:270px;height:auto;border-radius:6px"></div>
+<p style="margin:4px 0"><span style="display:inline-block;width:90px;height:8px;border-left:2px solid #fff;border-right:2px solid #fff;border-bottom:2px solid #fff;vertical-align:middle"></span> <span class="mut" style="font-size:12px">= 10 cm at this scale</span></p>
+<p class="mut" style="font-size:12px"><span id="szl"></span> Shown smaller than real size; the white bar is a 10 cm reference at the same scale. The name and number are an example.</p></div>
 <p><a class="btn" href="/me">Back to My car</a></p>${mszScript}`, c.user));
 });
 route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1>${tr('How ranking works')}</h1>
@@ -962,12 +964,7 @@ route('GET', '/guide', async (c) => html(c.res, page('Photo guide', `<h1>Photo g
 <p><a class="btn" href="/numbers">Pick your number</a></p>`, c.user)));
 
 // ---------- v2 routes: language, verification, renewal, shipping, print queue ----------
-route('GET', '/mockup-:size.jpg', async (c) => {
-  const f = path.join(__dirname, 'mockup-' + c.p.size.replace(/[^0-9x]/g, '') + '.jpg');
-  if (!fs.existsSync(f)) { c.res.writeHead(404); return c.res.end(); }
-  c.res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public,max-age=86400' }); c.res.end(fs.readFileSync(f));
-});
-route('GET', '/mockup.jpg', async (c) => { c.res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public,max-age=86400' }); c.res.end(fs.readFileSync(path.join(__dirname, 'mockup.jpg'))); });
+route('GET', '/sample-sticker.svg', async (c) => { c.res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'public,max-age=86400' }); c.res.end(fs.readFileSync(path.join(__dirname, 'sample-sticker.svg'))); });
 route('GET', '/vendor/jsqr.js', async (c) => { c.res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public,max-age=86400' }); c.res.end(fs.readFileSync(path.join(__dirname, 'vendor', 'jsQR.js'))); });
 route('GET', '/fonts/:f', async (c) => {
   if (!['cairo-ar.woff2', 'cairo-latin.woff2', 'racing-latin.woff2'].includes(c.p.f)) { c.res.writeHead(404); return c.res.end(); }
