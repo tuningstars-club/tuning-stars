@@ -1155,8 +1155,11 @@ route('POST', '/admin/unsuspend/:id', async (c) => {
 });
 route('POST', '/admin/delete/:id', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req);
-  const m = q1('SELECT * FROM members WHERE id=?', +c.p.id); if (!m || f.confirm !== 'DELETE') return redirect(c.res, '/admin'); const u = q1('SELECT * FROM users WHERE id=?', m.user_id); if (!u || isAdmin(u)) return redirect(c.res, '/admin');
-  for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id); run('DELETE FROM members WHERE id=?', m.id); run('UPDATE users SET referred_by=NULL WHERE referred_by=?', u.id); run('DELETE FROM users WHERE id=?', u.id);
+  const m = q1('SELECT * FROM members WHERE id=?', +c.p.id); if (!m || f.confirm !== 'DELETE') return redirect(c.res, '/admin'); const u = q1('SELECT * FROM users WHERE id=?', m.user_id);
+  for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id); run('DELETE FROM members WHERE id=?', m.id);
+  if (!u) return redirect(c.res, '/admin');
+  if (isAdmin(u)) return redirect(c.res, '/admin?cerr=' + encodeURIComponent('Member and sticker deleted. The admin login account was kept - an admin account cannot be deleted here.'));
+  run('UPDATE users SET referred_by=NULL WHERE referred_by=?', u.id); run('DELETE FROM users WHERE id=?', u.id);
   redirect(c.res, '/admin');
 });
 // ---------- admin customer page: everything about one member in one place ----------
