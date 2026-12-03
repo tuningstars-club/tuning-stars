@@ -1,6 +1,6 @@
 'use strict';
 // Minimal vector SVG -> PDF converter, built for the exact element subset the
-// Tuning Stars sticker SVG uses (rect, path, polygon, g, nested svg, defs with
+// Backfire Stars sticker SVG uses (rect, path, polygon, g, nested svg, defs with
 // linearGradient + clipPath, occasional fallback text). No dependencies.
 // Coordinates are transformed to SVG root space during parse; one global
 // matrix maps root space to the PDF page (y-flip + scale + centering).
@@ -250,7 +250,7 @@ function stickerPdf(svg, layout) {
   const offMap = Object.fromEntries(offs);
   out += `xref\n0 ${maxObj + 1}\n0000000000 65535 f \n`;
   for (let i = 1; i <= maxObj; i++) out += offMap[i] !== undefined ? `${String(offMap[i]).padStart(10, '0')} 00000 n \n` : '0000000000 65535 f \n';
-  out += `trailer\n<< /Size ${maxObj + 1} /Root 1 0 R /Info << /Title (${escPdf(layout.title || 'Tuning Stars sticker')}) >> >>\nstartxref\n${xrefAt}\n%%EOF`;
+  out += `trailer\n<< /Size ${maxObj + 1} /Root 1 0 R /Info << /Title (${escPdf(layout.title || 'Backfire Stars sticker')}) >> >>\nstartxref\n${xrefAt}\n%%EOF`;
   return Buffer.from(out, 'latin1');
 }
 
