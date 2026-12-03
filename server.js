@@ -44,6 +44,7 @@ const run = (sql, ...a) => db.prepare(sql).run(...a);
 try { db.exec('ALTER TABLE photos ADD COLUMN thumb BLOB'); } catch (e) { /* exists */ }
 for (const sql of ['ALTER TABLE users ADD COLUMN referred_by INTEGER', 'ALTER TABLE members ADD COLUMN ref_code TEXT', 'ALTER TABLE members ADD COLUMN ref_used INTEGER DEFAULT 0', 'ALTER TABLE orders ADD COLUMN discount_pct INTEGER DEFAULT 0']) { try { db.exec(sql); } catch (e) { /* exists */ } }
 for (const col of ['show_phone INTEGER DEFAULT 0', 'show_email INTEGER DEFAULT 0', 'contact TEXT', 'show_contact INTEGER DEFAULT 0']) { try { db.exec('ALTER TABLE members ADD COLUMN ' + col); } catch (e) { /* exists */ } }
+try { db.exec('ALTER TABLE members ADD COLUMN print_size TEXT'); } catch (e) { /* exists */ }
 for (const sql of ['ALTER TABLE bids ADD COLUMN contact TEXT', 'ALTER TABLE users ADD COLUMN country TEXT', 'ALTER TABLE users ADD COLUMN avatar BLOB', 'ALTER TABLE users ADD COLUMN car_photo BLOB', 'ALTER TABLE members ADD COLUMN show_avatar INTEGER DEFAULT 0', 'ALTER TABLE photos ADD COLUMN hash TEXT']) { try { db.exec(sql); } catch (e) { /* exists */ } }
 const COUNTRIES = JSON.parse(fs.readFileSync(path.join(__dirname, 'countries.json'), 'utf8'));
 const countrySelect = (val, name = 'country') => `<select name="${name}" required><option value="">${tr('Choose your country')}</option>${COUNTRIES.map(x => `<option${x === val ? ' selected' : ''}>${h(x)}</option>`).join('')}${val && !COUNTRIES.includes(val) ? `<option selected>${h(val)}</option>` : ''}</select>`;
@@ -260,17 +261,17 @@ const imgUrl = p => `/img/${p.id}?v=${encodeURIComponent(p.created || '')}`;
 const thumbUrl = p => `/img/${p.id}?t=1&v=${encodeURIComponent(p.created || '')}`;
 async function qrSvg(token) { return QRCode.toString(`${BASE}/v/${token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }); }
 const GLY = JSON.parse(fs.readFileSync(path.join(__dirname, 'glyphs.json'), 'utf8'));
-// Sticker print sizes. Art keeps its 2:1 ratio; sheet sizes center the art on a larger page.
+// Sticker print sizes. The art is a fixed 2:1 design, so every size is a true 2:1 sticker: the printed sticker is exactly the size shown, the PDF page is the sticker size, no white sheet margin.
 const STICKER_SIZES = {
-  '20x10': { w: 20, h: 10, sheet: null },
-  '30x15': { w: 30, h: 15, sheet: null },
-  '30x20': { w: 30, h: 15, sheet: [30, 20] },
-  '40x20': { w: 40, h: 20, sheet: null },
-  '40x30': { w: 40, h: 20, sheet: [40, 30] },
+  '20x10': { w: 20, h: 10 },
+  '30x15': { w: 30, h: 15 },
+  '40x20': { w: 40, h: 20 },
+  '50x25': { w: 50, h: 25 },
+  '60x30': { w: 60, h: 30 },
 };
-const DEFAULT_SIZE = '30x20';
+const DEFAULT_SIZE = '30x15';
 const sizeOf = k => STICKER_SIZES[k] || STICKER_SIZES[DEFAULT_SIZE];
-const sizeLabel = k => { const s = sizeOf(k); return s.sheet ? `${s.sheet[0]} × ${s.sheet[1]} cm (${tr('sticker')} ${s.w} × ${s.h} cm)` : `${s.w} × ${s.h} cm`; };
+const sizeLabel = k => { const s = sizeOf(k); return `${s.w} × ${s.h} cm`; };
 // Text converted to outlines (glyph paths from Liberation Sans Bold Italic, SIL OFL). Falls back to live text for unsupported characters.
 function outline(str, x, y, size, fill, o = {}) {
   str = String(str); const ls = o.ls || 0;
@@ -663,12 +664,12 @@ route('GET', '/me', async (c) => {
   const c2 = c.url.searchParams.get('paid') === 'check' ? msg('If you just paid, the club confirms it and activates your number. This can take a short while.') : '';
   const dlCard = m.status === 'active' ? `<div class="card" id="dl" style="margin-top:14px"><h2>${tr('Download your print file')}</h2>
 <p class="mut">${tr('Real size, ready for the print shop. Print at 100% scale (do not "fit to page").')}</p>
-<label for="sz">${tr('Size')}</label><select id="sz" onchange="szch()">${Object.keys(STICKER_SIZES).map(k => `<option value="${k}"${k === DEFAULT_SIZE ? ' selected' : ''}>${sizeLabel(k)}</option>`).join('')}</select>
+<label for="sz">${tr('Size')}</label><select id="sz" onchange="szch()">${Object.keys(STICKER_SIZES).map(k => `<option value="${k}"${k === (m.print_size || DEFAULT_SIZE) ? ' selected' : ''}>${sizeLabel(k)}</option>`).join('')}</select>
 <p class="mut" style="font-size:13px">${tr('Made for the rear window. Large sizes can also go on a body panel. Rules about stickers on car windows differ by country, so check yours.')}</p>
 <p style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><a class="btn" id="dlpdf" href="/sticker/${m.token}.pdf?size=${DEFAULT_SIZE}" download style="text-decoration:none">${tr('Download PDF (most shops)')}</a><button type="button" class="alt" onclick="dlpng()">${tr('Download PNG')}</button><button type="button" class="alt" onclick="location.href='/sticker/${m.token}.svg?size='+document.getElementById('sz').value">${tr('Download SVG')}</button></p>
 <script>
 var SZART=${JSON.stringify(Object.fromEntries(Object.entries(STICKER_SIZES).map(([k, v]) => [k, [v.w, v.h]])))};
-function szch(){var k=document.getElementById('sz').value;document.getElementById('dlpdf').href='/sticker/${m.token}.pdf?size='+k;}
+function szch(){var k=document.getElementById('sz').value;document.getElementById('dlpdf').href='/sticker/${m.token}.pdf?size='+k;fetch('/me/print-size',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:'size='+k});}
 async function dlpng(){var k=document.getElementById('sz').value,art=SZART[k];
 var svg=await (await fetch('/sticker/${m.token}.svg?size='+k)).text();
 var url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
@@ -838,9 +839,9 @@ route('GET', '/print-guide', async (c) => {
   const SZDESC = {};
   for (const k in STICKER_SIZES) { const z = STICKER_SIZES[k];
     SZDESC[k] = {
-      en: (z.sheet ? `sticker ${z.w * 10} x ${z.h * 10} mm (${z.w} x ${z.h} cm) centered on a ${z.sheet[0] * 10} x ${z.sheet[1] * 10} mm (${z.sheet[0]} x ${z.sheet[1]} cm) sheet` : `${z.w * 10} x ${z.h * 10} mm (${z.w} x ${z.h} cm)`) + ', rounded rectangle, contour cut. Do not stretch.',
-      ar: (z.sheet ? `استيكر ${z.w * 10} × ${z.h * 10} مم (${z.w} × ${z.h} سم) في وسط ورقة ${z.sheet[0] * 10} × ${z.sheet[1] * 10} مم (${z.sheet[0]} × ${z.sheet[1]} سم)` : `${z.w * 10} × ${z.h * 10} مم (${z.w} × ${z.h} سم)`) + '، مستطيل بحواف دائرية، قص على حدود التصميم. بدون تمديد.',
-      fr: (z.sheet ? `sticker ${z.w * 10} x ${z.h * 10} mm (${z.w} x ${z.h} cm) centré sur une feuille de ${z.sheet[0] * 10} x ${z.sheet[1] * 10} mm (${z.sheet[0]} x ${z.sheet[1]} cm)` : `${z.w * 10} x ${z.h * 10} mm (${z.w} x ${z.h} cm)`) + ', rectangle arrondi, découpe au contour. Ne pas déformer.'
+      en: `sticker exactly ${z.w * 10} x ${z.h * 10} mm (${z.w} x ${z.h} cm)` + ', rounded rectangle, contour cut. Do not stretch or resize: print at 100% scale.',
+      ar: `استيكر ${z.w * 10} × ${z.h * 10} مم (${z.w} × ${z.h} سم) بالضبط` + '، مستطيل بحواف دائرية، قص على حدود التصميم. بدون تمديد أو تغيير حجم: اطبع بمقياس 100%.',
+      fr: `sticker exactement ${z.w * 10} x ${z.h * 10} mm (${z.w} x ${z.h} cm)` + ', rectangle arrondi, découpe au contour. Ne pas déformer ni redimensionner : imprimer à 100%.'
     };
   }
   const mszOpts = Object.keys(STICKER_SIZES).map(k => `<option value="${k}"${k === DEFAULT_SIZE ? ' selected' : ''}>${sizeLabel(k)}</option>`).join('');
@@ -852,13 +853,13 @@ mszch();</scr` + `ipt>`;
   return html(c.res, page('How to print your sticker', String.raw`<h1>How to print your sticker</h1><p>Backfire Stars does not print or ship stickers. Download your file and take it to any print shop.</p>
 ${pv}
 <div class="card"><h2>1. The file</h2><ul><li>Download your file on <a href="/me">My car</a>: <b>PDF</b> (what most shops want), <b>PNG</b> (a 300-DPI picture at the real size) or <b>SVG</b> (vector, sharp at any size, no DPI needed).</li><li>Choose the size before downloading. The file always matches the size you picked.</li></ul></div>
-<div class="card"><h2>2. Size</h2><ul><li>Pick your size on <a href="/me">My car</a>: <b>20 × 10, 30 × 15, 30 × 20 (default), 40 × 20 or 40 × 30 cm</b>. The sticker art keeps its 2:1 proportions at every size; on the 30 × 20 and 40 × 30 sheets it is centered with a white margin.</li><li>The sticker is made for the <b>rear window</b>. Large sizes can also go on a body panel. Rules about stickers on car windows differ by country, so check yours.</li><li>Smallest allowed: 15 x 7.5 cm. Below that the QR code gets too small to scan.</li><li>Shape: rounded rectangle. Ask the shop to cut along the outline (contour cut), with 3 mm bleed.</li></ul></div>
+<div class="card"><h2>2. Size</h2><ul><li>Pick your size on <a href="/me">My car</a>: <b>20 × 10, 30 × 15 (default), 40 × 20, 50 × 25 or 60 × 30 cm</b>. The size you pick is the exact size of the printed sticker - the design is a fixed 2:1 proportion, so the sticker is always twice as wide as it is tall.</li><li>The sticker is made for the <b>rear window</b>. Large sizes can also go on a body panel. Rules about stickers on car windows differ by country, so check yours.</li><li>Smallest allowed: 15 x 7.5 cm. Below that the QR code gets too small to scan.</li><li>Shape: rounded rectangle. Ask the shop to cut along the outline (contour cut), with 3 mm bleed.</li></ul></div>
 <div class="card"><h2>3. Material</h2><ul><li>Outdoor self-adhesive vinyl with permanent adhesive, plus a UV-protective laminate (gloss or matte).</li><li>Outside the glass: print as supplied. Inside the glass: ask the shop to print it mirrored on clear vinyl (second surface) with a white backing layer.</li><li>Do not use perforated (see-through) film: it breaks the QR code.</li></ul></div>
 <div class="card"><h2>4. QR code</h2><ul><li>Keep the QR at least 25 mm wide (it is about 61 mm in the file). Keep the white margin around it. Do not recolor, invert or crop it.</li><li>Ask for a proof first, and scan it with your phone before the final print.</li></ul></div>
 <div class="card"><h2>5. Text to show the print shop</h2><p>Copy and paste, or show this screen:</p>${shopBlock}</div><script>function cp(i){var t=document.getElementById(i).textContent;if(navigator.clipboard)navigator.clipboard.writeText(t);else{var r=document.createRange();r.selectNode(document.getElementById(i));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand("copy")}}</script>
 <div class="card"><h2>6. What it looks like on a car</h2><p>Example: the sticker on a rear window, at the size you choose:</p>
 <p><label for="msz" style="margin-right:8px">Size</label><select id="msz" onchange="mszch()" style="width:auto;display:inline-block">${mszOpts}</select></p>
-<p><img id="mimg" src="/mockup-30x20.jpg" alt="Example sticker on a car rear window" style="width:100%;max-width:560px;border-radius:10px;border:1px solid var(--border)"></p><p class="mut" style="font-size:12px">Mockup on a real photo; the name shown is a placeholder. Car photo: MrWalkr, CC BY-SA 4.0, via Wikimedia Commons.</p></div>
+<p><img id="mimg" src="/mockup-30x15.jpg" alt="Example sticker on a car rear window" style="width:100%;max-width:560px;border-radius:10px;border:1px solid var(--border)"></p><p class="mut" style="font-size:12px">Mockup on a real photo; the name shown is a placeholder. Car photo: MrWalkr, CC BY-SA 4.0, via Wikimedia Commons.</p></div>
 <p><a class="btn" href="/me">Back to My car</a></p>${mszScript}`, c.user));
 });
 route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1>${tr('How ranking works')}</h1>
@@ -896,13 +897,20 @@ route('GET', '/sticker/:token.svg', async (c) => {
   c.res.writeHead(200, { 'content-type': 'image/svg+xml', 'content-disposition': `attachment; filename="backfire-stars-sticker-${m.number}-${s.w}x${s.h}cm.svg"` });
   c.res.end(await stickerSvg(m, true, sk));
 });
+route('POST', '/me/print-size', async (c) => {
+  if (!c.user) { c.res.writeHead(401); return c.res.end(); }
+  const f = await form(c.req);
+  const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
+  if (m && STICKER_SIZES[f.size]) run('UPDATE members SET print_size=? WHERE id=?', f.size, m.id);
+  c.res.writeHead(200); c.res.end('ok');
+});
 route('GET', '/sticker/:token.pdf', async (c) => {
   const m = q1(`SELECT * FROM members WHERE token=? AND status='active'`, c.p.token); if (!m) { c.res.writeHead(404); return c.res.end(); }
   run('UPDATE members SET stars_ack=? WHERE id=?', starsOf((q1('SELECT overall FROM ratings WHERE member_id=?', m.id) || {}).overall || 0), m.id);
   const sk = c.url.searchParams.get('size'), s = sizeOf(sk);
-  const pw = s.sheet ? s.sheet[0] : s.w, ph = s.sheet ? s.sheet[1] : s.h;
+  const pw = s.w, ph = s.h;
   const svg = await stickerSvg(m, true, sk);
-  const caption = s.sheet ? `Backfire Stars sticker - sticker ${s.w} x ${s.h} cm centered on a ${s.sheet[0]} x ${s.sheet[1]} cm sheet - print at 100% scale` : '';
+  const caption = `Backfire Stars sticker ${s.w} x ${s.h} cm - print at 100% scale`;
   const pdf = stickerPdf(svg, { pageWmm: pw*10, pageHmm: ph*10, artWmm: s.w*10, caption, title: `Backfire Stars sticker #${m.number} - ${pw} x ${ph} cm` });
   c.res.writeHead(200, { 'content-type': 'application/pdf', 'content-disposition': `attachment; filename="backfire-stars-sticker-${m.number}-${pw}x${ph}cm.pdf"` });
   c.res.end(pdf);
@@ -1013,13 +1021,13 @@ route('GET', '/admin/print', async (c) => {
   if (!isAdmin(c.user)) return html(c.res, page('Admin', '<h1>Not allowed</h1>', c.user), 403);
   const rows = printRows(); const todo = rows.filter(r => r.fulfil === 'paid').length;
   html(c.res, page('Print queue', `<h1>Print queue</h1><p class="mut">Paid and verified members only. ${todo} waiting to be printed.</p><p><a class="btn" href="/admin/print/sheet">Open print sheet (waiting stickers)</a> <a class="btn alt" href="/admin/print.csv">Download CSV (all)</a> <a class="btn alt" href="/admin">Back to admin</a></p>
-<div class="card"><table><tr><th>No.</th><th>Name and ship to</th><th>Sticker</th><th>Status</th></tr>${rows.map(r => `<tr><td class="num">${fmtNum(r.number)}</td><td>${h(r.uname)}<br>${h(r.phone)}<br>${r.ship_addr ? h(r.ship_addr) + '<br>' + h(r.ship_city) + ' ' + h(r.ship_zip) + '<br>' + h(r.ucountry || r.country) : '<span class="pill bad">address missing</span>'}</td><td><a href="/sticker/${r.token}.pdf">PDF</a> | <a href="/sticker/${r.token}.svg" download="sticker-${r.number}.svg">SVG</a></td><td><form method="post" action="/admin/fulfil/${r.id}" style="display:flex;gap:6px;flex-wrap:wrap"><select name="status" style="width:auto;margin:0">${['paid', 'printed', 'shipped'].map(s => `<option${r.fulfil === s ? ' selected' : ''}>${s}</option>`).join('')}</select><input name="track" placeholder="tracking note" value="${h(r.track)}" style="width:150px;margin:0"><button>Save</button></form><div style="margin-top:4px">${r.price >= 1000 ? '<span class="pill ok">club ships</span>' : '<span class="pill">member prints</span>'}${starsOf(r.overall || 0) > (r.stars_ack || 0) ? ' <span class="pill bad">new stars - reprint</span>' : ''}</div></td></tr>`).join('') || '<tr><td>No paid and verified members yet.</td></tr>'}</table></div>`, c.user));
+<div class="card"><table><tr><th>No.</th><th>Name and ship to</th><th>Size</th><th>Sticker</th><th>Status</th></tr>${rows.map(r => `<tr><td class="num">${fmtNum(r.number)}</td><td>${h(r.uname)}<br>${h(r.phone)}<br>${r.ship_addr ? h(r.ship_addr) + '<br>' + h(r.ship_city) + ' ' + h(r.ship_zip) + '<br>' + h(r.ucountry || r.country) : '<span class="pill bad">address missing</span>'}</td><td>${sizeLabel(r.print_size && STICKER_SIZES[r.print_size] ? r.print_size : DEFAULT_SIZE)}</td><td><a href="/sticker/${r.token}.pdf?size=${r.print_size || DEFAULT_SIZE}">PDF</a> | <a href="/sticker/${r.token}.svg?size=${r.print_size || DEFAULT_SIZE}" download="sticker-${r.number}.svg">SVG</a></td><td><form method="post" action="/admin/fulfil/${r.id}" style="display:flex;gap:6px;flex-wrap:wrap"><select name="status" style="width:auto;margin:0">${['paid', 'printed', 'shipped'].map(s => `<option${r.fulfil === s ? ' selected' : ''}>${s}</option>`).join('')}</select><input name="track" placeholder="tracking note" value="${h(r.track)}" style="width:150px;margin:0"><button>Save</button></form><div style="margin-top:4px">${r.price >= 1000 ? '<span class="pill ok">club ships</span>' : '<span class="pill">member prints</span>'}${starsOf(r.overall || 0) > (r.stars_ack || 0) ? ' <span class="pill bad">new stars - reprint</span>' : ''}</div></td></tr>`).join('') || '<tr><td>No paid and verified members yet.</td></tr>'}</table></div>`, c.user));
 });
 route('GET', '/admin/print.csv', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
   const esc = v => { let s = String(v ?? ''); if (/^[=+\-@]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
-  const head = ['number', 'sticker_name', 'full_name', 'phone', 'address', 'city', 'postal_code', 'country', 'status', 'tracking', 'sticker_svg_url'];
-  const out = [head.join(',')].concat(printRows().map(r => [fmtNum(r.number), r.show_name, r.uname, r.phone, r.ship_addr, r.ship_city, r.ship_zip, r.ucountry || r.country, r.fulfil, r.track, `${BASE}/sticker/${r.token}.svg`].map(esc).join(',')));
+  const head = ['number', 'sticker_name', 'full_name', 'phone', 'address', 'city', 'postal_code', 'country', 'size_cm', 'status', 'tracking', 'sticker_svg_url', 'sticker_pdf_url'];
+  const out = [head.join(',')].concat(printRows().map(r => [fmtNum(r.number), r.show_name, r.uname, r.phone, r.ship_addr, r.ship_city, r.ship_zip, r.ucountry || r.country, sizeLabel(STICKER_SIZES[r.print_size] ? r.print_size : DEFAULT_SIZE), r.fulfil, r.track, `${BASE}/sticker/${r.token}.svg?size=${r.print_size || DEFAULT_SIZE}`, `${BASE}/sticker/${r.token}.pdf?size=${r.print_size || DEFAULT_SIZE}`].map(esc).join(',')));
   c.res.writeHead(200, { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': 'attachment; filename="backfire-stars-print-queue.csv"', 'cache-control': 'no-store' }); c.res.end('\ufeff' + out.join('\r\n'));
 });
 route('GET', '/admin/print/sheet', async (c) => {
