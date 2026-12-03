@@ -425,12 +425,24 @@ setInterval(() => { try { const n = new Date().toISOString(); run('UPDATE member
 const srcLabel = s => s === 'review' ? '<span class="pill ok">Scored by Backfire Stars AI review</span>' : s === 'basic' ? '<span class="pill">Basic score (profile completeness, not AI)</span>' : '<span class="pill ok">AI-judged</span>';
 
 // ---------- payment ----------
-function kashierUrl(order, m) { // Needs KASHIER_MERCHANT_ID + KASHIER_API_KEY. Hash format follows Kashier hosted-checkout docs as understood; verify with live credentials.
-  const mid = process.env.KASHIER_MERCHANT_ID, key = process.env.KASHIER_API_KEY; if (!mid || !key) return null;
-  const amount = order.amount.toFixed(2), cur = 'USD', oid = 'TS' + order.id;
-  const hash = crypto.createHmac('sha256', key).update(`/?payment=${mid}.${oid}.${amount}.${cur}`).digest('hex');
-  const p = new URLSearchParams({ merchantId: mid, orderId: oid, amount, currency: cur, hash, mode: process.env.KASHIER_MODE || 'test', merchantRedirect: `${BASE}/me?paid=check`, display: 'en', failureRedirect: 'true' });
-  return 'https://checkout.kashier.io/?' + p.toString();
+function kashierCfg() { // Payment Sessions API (test-api.kashier.io until KASHIER_MODE=live). Result is confirmed by webhook only, never by the browser redirect.
+  const mid = process.env.KASHIER_MERCHANT_ID, key = process.env.KASHIER_API_KEY, sec = process.env.KASHIER_SECRET_KEY;
+  if (!mid || !key || !sec) return null;
+  const live = process.env.KASHIER_MODE === 'live';
+  return { mid, key, sec, api: live ? 'https://api.kashier.io' : 'https://test-api.kashier.io' };
+}
+async function kashierSession(order, m, email) { // creates a session, returns its sessionUrl; stores our unique payment ref on the order so the webhook can match it
+  const k = kashierCfg(); if (!k) return null;
+  const ref = 'TS' + order.id + '-' + crypto.randomBytes(3).toString('hex');
+  const r = await fetch(k.api + '/v3/payment/sessions', { method: 'POST', headers: { 'content-type': 'application/json', 'Authorization': k.sec, 'api-key': k.key }, body: JSON.stringify({
+    merchantId: k.mid, order: ref, amount: (+order.amount).toFixed(2), currency: 'USD', type: 'one-time', display: 'en',
+    expireAt: new Date(Date.now() + 2 * 3600e3).toISOString(), maxFailureAttempts: 3,
+    merchantRedirect: `${BASE}/me?paid=check`, serverWebhook: `${BASE}/api/webhooks/kashier`,
+    description: `Backfire Stars membership #${m.number}`, customer: { email: email || '', reference: String(m.id) } }) });
+  const b = await r.json().catch(() => null);
+  if (!r.ok || !b || !b.sessionUrl) { console.error('kashier session failed:', r.status, JSON.stringify(b).slice(0, 300)); return null; }
+  run('UPDATE orders SET ref=? WHERE id=?', ref, order.id);
+  return b.sessionUrl;
 }
 function activate(memberId, method, ref) {
   const m = q1('SELECT * FROM members WHERE id=?', memberId); if (!m) return;
@@ -644,6 +656,14 @@ route('POST', '/pay/go', async (c) => {
   run('UPDATE members SET hold_until=? WHERE id=?', new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString(), m.id);
   redirect(c.res, PAY_URL);
 });
+route('POST', '/pay/kashier', async (c) => {
+  if (!need(c)) return; const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
+  if (!m || m.status === 'active') return redirect(c.res, '/me');
+  const order = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1`, m.id);
+  if (!order) return redirect(c.res, '/me');
+  try { const url = await kashierSession(order, m, c.user.email); if (url) { run('UPDATE members SET hold_until=? WHERE id=?', new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString(), m.id); return redirect(c.res, url); } } catch (e) { console.error('kashier session error:', e.message); }
+  redirect(c.res, '/me?payerr=1');
+});
 route('GET', '/me', async (c) => {
   if (!need(c)) return;
   const m = q1('SELECT * FROM members WHERE user_id=?', c.user.id);
@@ -655,10 +675,10 @@ route('GET', '/me', async (c) => {
   const rt = q1('SELECT * FROM ratings WHERE member_id=?', m.id);
   const curStars = rt ? starsOf(rt.overall) : 0;
   const starsBanner = curStars > (m.stars_ack || 0) ? `<p class="notice"><b>${t2(m.price >= 1000 ? 'star_banner_ship' : 'star_banner_own', { S: curStars })}</b></p>` : '';
-  const kurl = order && m.status !== 'active' ? kashierUrl(order, m) : null;
+  const kon = !!kashierCfg();
   const left = m.status === 'reserved' ? Math.max(0, Math.round((Date.parse(m.hold_until) - Date.now()) / 3600e3)) : 0;
   const payBox = m.status === 'active' ? `<span class="pill ok">Active</span> paid ${h((m.paid_at || '').slice(0, 10))}. ${m.expires_at ? (isExpired(m) ? '<span class="pill bad">Expired</span> on ' : 'Valid until ') + h(m.expires_at.slice(0, 10)) + '.' : ''}` :
-    `<span class="pill bad">Waiting for payment</span><br><b>Amount: US$${m.price}</b><br>${kurl ? `<a class="btn" href="${h(kurl)}">Pay US$${m.price} by card</a>` : PAY_URL ? `<form method="post" action="/pay/go"><button>Pay US$${m.price} now</button></form><p class="mut">After you pay, the club confirms the payment and your number is activated.</p>` : `<span class="notice">Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.</span>`}`;
+    `<span class="pill bad">Waiting for payment</span><br><b>Amount: US$${m.price}</b><br>${kon && order ? `<form method="post" action="/pay/kashier"><button>Pay US$${m.price} by card</button></form><p class="mut">You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.</p>` : PAY_URL ? `<form method="post" action="/pay/go"><button>Pay US$${m.price} now</button></form><p class="mut">After you pay, the club confirms the payment and your number is activated.</p>` : `<span class="notice">Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.</span>`}`;
   const u2 = q1('SELECT verified, verify_status, (verify_photo IS NOT NULL) hv FROM users WHERE id=?', c.user.id);
   const pend = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' AND kind='renewal' ORDER BY id DESC LIMIT 1`, m.id);
   const soon = m.status === 'active' && m.expires_at && Date.parse(m.expires_at) - Date.now() < 60 * 864e5;
@@ -671,7 +691,7 @@ route('GET', '/me', async (c) => {
   const tipCard = tipRows.length ? `<div class="card" id="next"><h2>What to add next</h2><p>These are the places where you can still gain points. The points shown are estimates.</p><ul>${tipRows.map(t => `<li><b>+${t.pts}</b> <span>${tipText(t)}</span>${t.c ? ' <b>' + h(t.kind === 'cat' ? t.c : t.c) + '</b>' : ''}</li>`).join('')}</ul><p class="notice">Suggestion only. This is not engineering, safety or legal advice. Check that a modification fits your car and is legal where you live. Points are not guaranteed: they come from the review.</p></div>` : '';
   const extraCards = refCard + tipCard + `${m.status === 'active' ? `<div class="card"><h2>Renewal</h2><p>${m.expires_at ? (isExpired(m) ? '<span class="pill bad">Expired</span> on ' : 'Valid until <b>') + h(m.expires_at.slice(0, 10)) + (isExpired(m) ? '' : '</b>') : ''}. Renewal is US$${renewalPrice()} per year.</p>${pend ? `<p><span class="pill">Renewal requested</span> US$${pend.amount}. The club confirms your payment by hand, then your year is extended. Contact the club to pay.</p>` : soon ? `<form method="post" action="/me/renew"><button>Renew for one more year (US$${rcs.amount})</button></form>` : '<p class="mut">You can renew when less than 60 days are left.</p>'}</div>` : ''}
 <div class="card"><h2>Verification</h2><p>${vst}</p>${u2.hv && u2.verify_status !== 'verified' ? '<p><img src="/me/verifyphoto" style="width:140px;height:90px;object-fit:cover;border-radius:8px"></p>' : ''}<p class="mut">Private: only the club admin sees this photo. We never ask for a driving licence.</p>${u2.verified ? '' : '<input type="file" accept="image/*" id="vff"><button type="button" class="alt" onclick="upvf()">Upload verification photo</button>'}<script>async function upvf(){const f=document.getElementById('vff').files[0];if(!f)return alert('Choose a photo first');const i=new Image();i.onload=async()=>{const s=Math.min(1,1000/Math.max(i.width,i.height));const cv=document.createElement('canvas');cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);const r=await fetch('/api/verifyphoto',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:cv.toDataURL('image/jpeg',0.8)})});if(r.ok)location.reload();else alert('Upload failed')};i.src=URL.createObjectURL(f)}</script></div>`;
-  const c2 = c.url.searchParams.get('paid') === 'check' ? msg('If you just paid, the club confirms it and activates your number. This can take a short while.') : '';
+  const c2 = (c.url.searchParams.get('paid') === 'check' ? msg('If you just paid, the club confirms it and activates your number. This can take a short while.') : '') + (c.url.searchParams.get('payerr') ? msg('Online payment could not be started right now. Please try again in a moment, or contact the club.', true) : '');
   const dlCard = m.status === 'active' ? `<div class="card" id="dl" style="margin-top:14px"><h2>${tr('Download your print file')}</h2>
 <p class="mut">${tr('Real size, ready for the print shop. Print at 100% scale (do not "fit to page").')}</p>
 <label for="sz">${tr('Size')}</label><select id="sz" onchange="szch()">${Object.keys(STICKER_SIZES).map(k => `<option value="${k}"${k === (m.print_size || DEFAULT_SIZE) ? ' selected' : ''}>${sizeLabel(k)}</option>`).join('')}</select>
@@ -1065,6 +1085,27 @@ route('POST', '/api/webhooks/easyorders/:tok', async (c) => {
     if (!em) result = 'no email in payload'; else if (!m) result = 'no unpaid member for ' + em[1]; else if (!paid) result = 'not marked paid yet'; else if (!tot.some(x => x >= m.price)) result = 'amount below price'; else { activate(m.id, 'easyorders', 'webhook'); result = 'activated member ' + m.id; }
   }
   run('INSERT INTO webhook_log(result,body) VALUES(?,?)', result, raw.slice(0, 3000)); c.res.writeHead(200, { 'content-type': 'application/json' }); c.res.end('{"ok":true}');
+});
+route('POST', '/api/webhooks/kashier', async (c) => { // Kashier event: verify x-kashier-signature (HMAC-SHA256, Payment API Key, sorted signatureKeys, URL-encoded values), act on data.status==='SUCCESS' only
+  const k = kashierCfg();
+  let raw = ''; try { raw = await readBody(c.req, 2e5); } catch { c.res.writeHead(413); return c.res.end(); }
+  let result = 'ignored: not json', code = 200, b = null; try { b = JSON.parse(raw); } catch { b = null; }
+  if (!k) result = 'ignored: kashier not configured';
+  else if (b && b.data && Array.isArray(b.data.signatureKeys)) {
+    const d = b.data; const sig = String(c.req.headers['x-kashier-signature'] || '').toLowerCase();
+    const payload = [...d.signatureKeys].sort().map(kk => kk + '=' + encodeURIComponent(d[kk] == null ? '' : String(d[kk]))).join('&');
+    const expect = crypto.createHmac('sha256', k.key).update(payload).digest('hex');
+    if (sig !== expect) { result = 'bad signature'; code = 400; }
+    else if (d.status === 'SUCCESS') {
+      const order = d.merchantOrderId ? q1('SELECT * FROM orders WHERE ref=?', String(d.merchantOrderId)) : null;
+      if (!order) result = 'unknown order ref ' + d.merchantOrderId;
+      else if (order.status === 'paid') { result = 'already processed order ' + order.id; code = 409; }
+      else if (Math.abs(+d.amount - +order.amount) > 0.01 || String(d.currency) !== (order.currency || 'USD')) result = `amount/currency mismatch (${d.amount} ${d.currency} vs ${order.amount} ${order.currency || 'USD'})`;
+      else { activate(order.member_id, 'kashier', String(d.transactionId || d.merchantOrderId)); run('UPDATE orders SET ref=? WHERE id=?', order.ref, order.id); result = 'activated member ' + order.member_id + ' order ' + order.id + ' tx ' + d.transactionId; }
+    } else result = 'status ' + d.status + ' event ' + (b.event || '?');
+  } else if (b) result = 'ignored: no data.signatureKeys';
+  run('INSERT INTO webhook_log(result,body) VALUES(?,?)', 'kashier: ' + result, raw.slice(0, 3000));
+  c.res.writeHead(code); c.res.end();
 });
 route('GET', '/admin/webhooks', async (c) => { if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } html(c.res, page('Webhook log', `<h1>Payment webhook log</h1><table>${q('SELECT * FROM webhook_log ORDER BY id DESC LIMIT 30').map(r => `<tr><td>${h(r.at)}</td><td>${h(r.result)}</td><td><code>${h(r.body.slice(0, 300))}</code></td></tr>`).join('')}</table>`, c.user)); });
 route('GET', '/sell', async (c) => {
