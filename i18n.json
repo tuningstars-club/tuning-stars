@@ -254,7 +254,6 @@
   "Back to My car": "العودة إلى سيارتي",
   "How to print your sticker (material, size, QR rules)": "كيف تطبع الاستيكر (الخامة والمقاس وقواعد QR)",
   "Green = available. Red = taken or being paid for right now. Any number not in the lists below is Standard, US$12.": "الأخضر = متاح. الأحمر = مأخوذ أو يُدفع ثمنه الآن. أي رقم غير موجود في القوائم أدناه هو رقم عادي، 12 دولار.",
-  "Next step is payment. The number is kept for you for 30 minutes while you pay. It becomes active when your payment is confirmed.": "الخطوة التالية هي الدفع. الرقم محفوظ لك 30 دقيقة أثناء الدفع. يُفعَّل عند تأكيد الدفع.",
   "Waiting for payment": "في انتظار الدفع",
   "After you pay, the club confirms the payment and your number is activated.": "بعد الدفع يؤكد النادي الدفع ويُفعَّل رقمك.",
   "Sell": "بيع",
@@ -316,7 +315,8 @@
   ": your email, phone number and password. Only the club admin can see your email and phone, to run the club and contact you about your membership. You can choose in \"My car\" to show your phone, your email, or a separate public contact on your sticker page. Your phone and email are not shown unless you tick them, and you can switch them off again.": ": بريدك ورقم هاتفك وكلمة المرور. يرى مدير النادي فقط بريدك وهاتفك لتشغيل النادي والتواصل معك بشأن عضويتك. يمكنك أن تختار في «سيارتي» إظهار هاتفك أو بريدك أو وسيلة تواصل عامة منفصلة في صفحة ملصقك. هاتفك وبريدك لا يظهران إلا إذا فعّلتهما ويمكنك إيقافهما مجدداً.",
   "Change profile photo (shown on your public page next to your name)": "تغيير الصورة الشخصية (تظهر في صفحتك العامة بجانب اسمك)",
   "Your public sticker page (anyone who scans your QR, no login) always shows your number, your full name, your profile photo, car, city and country, photos, modifications and rating. Your phone and email are": "صفحة ملصقك العامة (لأي شخص يمسح رمز QR دون تسجيل دخول) تعرض دائماً رقمك واسمك الكامل وصورتك الشخصية والسيارة والمدينة والدولة والصور والتعديلات والتقييم. هاتفك وبريدك",
-  "Public: number, your full name, your profile photo, car, city/country, car and modification photos, scores. Private by default: your phone and email (you can choose to show them below).": "عام: الرقم واسمك الكامل وصورتك الشخصية والسيارة والمدينة/الدولة وصور السيارة والتعديلات والنتائج. خاص افتراضياً: هاتفك وبريدك (يمكنك اختيار إظهارهما أدناه)."
+  "Public: number, your full name, your profile photo, car, city/country, car and modification photos, scores. Private by default: your phone and email (you can choose to show them below).": "عام: الرقم واسمك الكامل وصورتك الشخصية والسيارة والمدينة/الدولة وصور السيارة والتعديلات والنتائج. خاص افتراضياً: هاتفك وبريدك (يمكنك اختيار إظهارهما أدناه).",
+  "Next step is payment. The number is kept for you for 15 minutes while you pay. It becomes active when your payment is confirmed.": "الخطوة التالية هي الدفع. الرقم محفوظ لك 15 دقيقة أثناء الدفع. يُفعَّل عند تأكيد الدفع."
  },
  "fr": {
   "Number (1 - 250,000)": "Numéro (de 1 à 250 000)",
@@ -573,7 +573,6 @@
   "Back to My car": "Retour à Ma voiture",
   "How to print your sticker (material, size, QR rules)": "Comment imprimer votre sticker (matériau, taille, règles QR)",
   "Green = available. Red = taken or being paid for right now. Any number not in the lists below is Standard, US$12.": "Vert = disponible. Rouge = pris ou en cours de paiement. Tout numéro absent des listes ci-dessous est Standard, 12 US$.",
-  "Next step is payment. The number is kept for you for 30 minutes while you pay. It becomes active when your payment is confirmed.": "L'étape suivante est le paiement. Le numéro est gardé pour vous pendant 30 minutes. Il est activé quand le paiement est confirmé.",
   "Waiting for payment": "En attente de paiement",
   "After you pay, the club confirms the payment and your number is activated.": "Après votre paiement, le club le confirme et votre numéro est activé.",
   "Sell": "Vendre",
@@ -635,6 +634,7 @@
   ": your email, phone number and password. Only the club admin can see your email and phone, to run the club and contact you about your membership. You can choose in \"My car\" to show your phone, your email, or a separate public contact on your sticker page. Your phone and email are not shown unless you tick them, and you can switch them off again.": " : votre e-mail, numéro de téléphone et mot de passe. Seul l'admin du club voit votre e-mail et votre téléphone, pour gérer le club et vous contacter au sujet de votre adhésion. Vous pouvez choisir dans « Ma voiture » d'afficher votre téléphone, votre e-mail ou un contact public séparé sur la page de votre autocollant. Votre téléphone et votre e-mail ne sont affichés que si vous les cochez, et vous pouvez les masquer à nouveau.",
   "Change profile photo (shown on your public page next to your name)": "Changer la photo de profil (affichée sur votre page publique à côté de votre nom)",
   "Your public sticker page (anyone who scans your QR, no login) always shows your number, your full name, your profile photo, car, city and country, photos, modifications and rating. Your phone and email are": "Votre page publique (accessible à quiconque scanne votre QR, sans connexion) montre toujours votre numéro, votre nom complet, votre photo de profil, voiture, ville et pays, photos, modifications et note. Votre téléphone et votre e-mail sont",
-  "Public: number, your full name, your profile photo, car, city/country, car and modification photos, scores. Private by default: your phone and email (you can choose to show them below).": "Public : numéro, votre nom complet, votre photo de profil, voiture, ville/pays, photos de la voiture et des modifications, scores. Privé par défaut : votre téléphone et e-mail (vous pouvez choisir de les afficher ci-dessous)."
+  "Public: number, your full name, your profile photo, car, city/country, car and modification photos, scores. Private by default: your phone and email (you can choose to show them below).": "Public : numéro, votre nom complet, votre photo de profil, voiture, ville/pays, photos de la voiture et des modifications, scores. Privé par défaut : votre téléphone et e-mail (vous pouvez choisir de les afficher ci-dessous).",
+  "Next step is payment. The number is kept for you for 15 minutes while you pay. It becomes active when your payment is confirmed.": "L'étape suivante est le paiement. Le numéro est gardé pour vous pendant 15 minutes. Il est activé quand le paiement est confirmé."
  }
 }

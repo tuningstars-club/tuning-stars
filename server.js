@@ -19,7 +19,8 @@ const CONTACT_EMAIL = process.env.CONTACT_EMAIL || 'tuningstars.club@proton.me';
 const mailLink = (sub = '') => `mailto:${CONTACT_EMAIL}${sub ? '?subject=' + encodeURIComponent(sub) : ''}`;
 const waLink = (t = '') => WA ? `https://wa.me/${WA}${t ? '?text=' + encodeURIComponent(t) : ''}` : '';
 const HOLD_HOURS = process.env.EO_WEBHOOK_TOKEN ? 3 : 48; // used only after the buyer clicked Pay, while the club confirms the payment
-const HOLD_MIN = 30; // short hold while the buyer is on the payment step
+const HOLD_MIN = 15; // hold while the buyer is on the payment step. It is NOT extended by browsing
+const PAY_MIN = 20; // Kashier session lifetime once the buyer clicks Pay; the hold lasts PAY_MIN + 5 so a late webhook still finds the number
 const PAY_URL = process.env.PAY_URL || '';
 fs.mkdirSync(DATA, { recursive: true });
 const db = new DatabaseSync(path.join(DATA, 'app.db'));
@@ -464,7 +465,7 @@ async function kashierSession(order, m, email) { // creates a session, returns i
   const ref = 'TS' + order.id + '-' + crypto.randomBytes(3).toString('hex');
   const r = await fetch(k.api + '/v3/payment/sessions', { method: 'POST', headers: { 'content-type': 'application/json', 'Authorization': k.sec, 'api-key': k.key }, body: JSON.stringify({
     merchantId: k.mid, order: ref, amount: (+order.amount).toFixed(2), currency: 'USD', type: 'one-time', display: 'en',
-    expireAt: new Date(Date.now() + 2 * 3600e3).toISOString(), maxFailureAttempts: 3,
+    expireAt: new Date(Date.now() + PAY_MIN * 60e3).toISOString(), maxFailureAttempts: 3,
     merchantRedirect: `${BASE}/me?paid=check`, serverWebhook: `${BASE}/api/webhooks/kashier`,
     description: `Backfire Stars membership #${m.number}`, customer: { email: email || '', reference: String(m.id) } }) });
   const b = await r.json().catch(() => null);
@@ -654,7 +655,7 @@ route('GET', '/logout', async (c) => redirect(c.res, '/', 'sid=; Path=/; Max-Age
 route('GET', '/join', async (c) => {
   if (!need(c)) return; sweepHolds();
   const n = parseInt(c.url.searchParams.get('number'), 10);
-  if (carsOf(c.user.id).length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
+  if (carsOf(c.user.id).filter(x => x.status !== 'reserved').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
   if (!(n >= 1 && n <= MAX_CARS)) return redirect(c.res, '/numbers');
   const t = tierOf(n);
   if (numState(n) !== 'free') return html(c.res, page('Taken', `<h1>${fmtNum(n)} is not available</h1><p><a class="btn" href="/numbers">Choose another number</a></p>`, c.user));
@@ -665,7 +666,8 @@ route('GET', '/join', async (c) => {
 route('POST', '/join', async (c) => {
   if (!need(c)) return; sweepHolds();
   const f = await form(c.req); const n = parseInt(f.number, 10);
-  if (carsOf(c.user.id).length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
+  for (const x of q(`SELECT id FROM members WHERE user_id=? AND status='reserved'`, c.user.id)) { run('DELETE FROM orders WHERE member_id=?', x.id); run('DELETE FROM members WHERE id=?', x.id); }
+  if (carsOf(c.user.id).filter(x => x.status !== 'reserved').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
   if (!(n >= 1 && n <= MAX_CARS) || numState(n) !== 'free') return redirect(c.res, '/numbers?n=' + n);
   const t = tierOf(n); const hold = new Date(Date.now() + HOLD_MIN * 60e3).toISOString(); const of = joinOffer(t.price, f.code, groupOf(n)); let newId = 0;
   try {
@@ -689,18 +691,22 @@ route('POST', '/pay/kashier', async (c) => {
   if (!m) return redirect(c.res, '/me');
   const order = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1`, m.id);
   if (!order) return redirect(c.res, '/me');
-  try { const url = await kashierSession(order, m, c.user.email); if (url) { run('UPDATE members SET hold_until=? WHERE id=?', new Date(Date.now() + HOLD_HOURS * 3600e3).toISOString(), m.id); return redirect(c.res, url); } } catch (e) { console.error('kashier session error:', e.message); }
+  try { const url = await kashierSession(order, m, c.user.email); if (url) { run('UPDATE members SET hold_until=? WHERE id=?', new Date(Date.now() + (PAY_MIN + 5) * 60e3).toISOString(), m.id); return redirect(c.res, url); } } catch (e) { console.error('kashier session error:', e.message); }
   redirect(c.res, '/me?payerr=1');
 });
 route('GET', '/me/switch/:id', async (c) => {
   if (!need(c)) return; const x = q1('SELECT id FROM members WHERE id=? AND user_id=?', +c.p.id, c.user.id);
   if (x) run('UPDATE users SET cur_member=? WHERE id=?', x.id, c.user.id); redirect(c.res, '/me');
 });
+route('POST', '/me/release', async (c) => {
+  if (!need(c)) return; for (const x of q(`SELECT id FROM members WHERE user_id=? AND status='reserved'`, c.user.id)) { run('DELETE FROM orders WHERE member_id=?', x.id); run('DELETE FROM members WHERE id=?', x.id); }
+  redirect(c.res, '/me');
+});
 route('GET', '/me', async (c) => {
   if (!need(c)) return;
   const m = curM(c.user);
   if (!m) return redirect(c.res, '/numbers');
-  if (m.status === 'reserved') { const nh = new Date(Date.now() + HOLD_MIN * 60e3).toISOString(); if (m.hold_until < nh) { run('UPDATE members SET hold_until=? WHERE id=?', nh, m.id); m.hold_until = nh; } } // stays held while the buyer is on the site
+  sweepHolds(); if (m.status === 'reserved' && m.hold_until < new Date().toISOString()) return redirect(c.res, '/me');
   const order = q1(`SELECT * FROM orders WHERE member_id=? ORDER BY id DESC LIMIT 1`, m.id);
   const mods = q('SELECT * FROM mods WHERE member_id=? ORDER BY id', m.id);
   const gen = q('SELECT id,created FROM photos WHERE member_id=? AND mod_id IS NULL', m.id);
@@ -723,7 +729,7 @@ route('GET', '/me', async (c) => {
   const tipCard = tipRows.length ? `<div class="card" id="next"><h2>What to add next</h2><p>These are the places where you can still gain points. The points shown are estimates.</p><ul>${tipRows.map(t => `<li><b>+${t.pts}</b> <span>${tipText(t)}</span>${t.c ? ' <b>' + h(t.kind === 'cat' ? t.c : t.c) + '</b>' : ''}</li>`).join('')}</ul><p class="notice">Suggestion only. This is not engineering, safety or legal advice. Check that a modification fits your car and is legal where you live. Points are not guaranteed: they come from the review.</p></div>` : '';
   const extraCards = refCard + tipCard + `${m.status === 'active' ? `<div class="card"><h2>Renewal</h2><p>${m.expires_at ? (isExpired(m) ? '<span class="pill bad">Expired</span> on ' : 'Valid until <b>') + h(m.expires_at.slice(0, 10)) + (isExpired(m) ? '' : '</b>') : ''}. Renewal is US$${renewalPrice()} per year.</p>${pend ? `<p><span class="pill">Renewal requested</span> US$${pend.amount}.</p>${kon ? `<form method="post" action="/pay/kashier"><button>Pay US$${pend.amount} by card</button></form><p class="mut">You go to Kashier's secure page to pay. Your year is extended automatically once Kashier confirms the payment.</p>` : '<p class="mut">The club confirms your payment by hand, then your year is extended. Contact the club to pay.</p>'}` : soon ? `<form method="post" action="/me/renew"><button>Renew for one more year (US$${rcs.amount})</button></form>` : '<p class="mut">You can renew when less than 60 days are left.</p>'}</div>` : ''}
 <div class="card"><h2>Verification</h2><p>${vst}</p>${u2.hv && u2.verify_status !== 'verified' ? '<p><img src="/me/verifyphoto" style="width:140px;height:90px;object-fit:cover;border-radius:8px"></p>' : ''}<p class="mut">Private: only the club admin sees this photo. We never ask for a driving licence.</p>${u2.verified ? '' : '<input type="file" accept="image/*" id="vff"><button type="button" class="alt" onclick="upvf()">Upload verification photo</button>'}<script>async function upvf(){const f=document.getElementById('vff').files[0];if(!f)return alert('Choose a photo first');const i=new Image();i.onload=async()=>{const s=Math.min(1,1000/Math.max(i.width,i.height));const cv=document.createElement('canvas');cv.width=Math.round(i.width*s);cv.height=Math.round(i.height*s);cv.getContext('2d').drawImage(i,0,0,cv.width,cv.height);const r=await fetch('/api/verifyphoto',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({data:cv.toDataURL('image/jpeg',0.8)})});if(r.ok)location.reload();else alert('Upload failed')};i.src=URL.createObjectURL(f)}</script></div>`;
-  const c2 = (c.url.searchParams.get('paid') === 'check' && m.status !== 'active' ? msg('If you just paid, the club confirms it and activates your number. This can take a short while.') : '') + (c.url.searchParams.get('limit') ? msg('You have reached the maximum number of stickers for one account (' + maxNumbers() + ').', true) : '') + (c.url.searchParams.get('payerr') ? msg('Online payment could not be started right now. Please try again in a moment, or contact the club.', true) : '');
+  const c2 = (c.url.searchParams.get('paid') === 'check' && m.status === 'active' ? msg('Payment received. Your sticker is ready: use "Download your print file" below (PDF, PNG or SVG), then see How to print your sticker.') : '') + (c.url.searchParams.get('paid') === 'check' && m.status !== 'active' ? msg('If you just paid, the club confirms it and activates your number. This can take a short while.') : '') + (c.url.searchParams.get('limit') ? msg('You have reached the maximum number of stickers for one account (' + maxNumbers() + ').', true) : '') + (c.url.searchParams.get('payerr') ? msg('Online payment could not be started right now. Please try again in a moment, or contact the club.', true) : '');
   const dlCard = m.status === 'active' ? `<div class="card" id="dl" style="margin-top:14px"><h2>${tr('Download your print file')}</h2>
 <p class="mut">${tr('Real size, ready for the print shop. Print at 100% scale (do not "fit to page").')}</p>
 <label for="sz">${tr('Size')}</label><select id="sz" onchange="szch()">${Object.keys(STICKER_SIZES).map(k => `<option value="${k}"${k === (m.print_size || DEFAULT_SIZE) ? ' selected' : ''}>${sizeLabel(k)}</option>`).join('')}</select>
@@ -739,7 +745,9 @@ var img=new Image();img.onload=function(){var w=Math.round(art[0]/2.54*300),hh=M
 var cv=document.createElement('canvas');cv.width=w;cv.height=hh;cv.getContext('2d').drawImage(img,0,0,w,hh);
 cv.toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='backfire-stars-sticker-${m.number}-'+art[0]+'x'+art[1]+'cm.png';a.click();},'image/png');};img.src=url;}
 </script></div>` : '';
-  const carsAll = carsOf(c.user.id); const carsBar = `<div class="card"><h2>My cars</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${carsAll.map(x => `<a class="btn ${x.id === m.id ? '' : 'alt'}" href="/me/switch/${x.id}">${fmtNum(x.number)}${x.status === 'active' ? '' : ' (unpaid)'}${x.make ? ' ' + h(x.make) : ''}</a>`).join('')}${carsAll.length < maxNumbers() ? '<a class="btn alt" href="/numbers">+ Add another car (new number)</a>' : ''}</div></div>`;
+  const carsAll = carsOf(c.user.id).filter(x => x.status !== 'reserved'); const pendM = carsOf(c.user.id).find(x => x.status === 'reserved'); const minsLeft = pendM ? Math.max(1, Math.ceil((Date.parse(pendM.hold_until) - Date.now()) / 60e3)) : 0;
+  const pendBar = pendM ? `<div class="card"><h2>Payment not finished</h2><p>Number <b>${fmtNum(pendM.number)}</b> is held for you for about ${minsLeft} more minutes. If you do not pay in that time it is released for others. It is not part of My cars until it is paid.</p><form method="post" action="/me/release" style="display:inline"><button class="alt">Release this number now</button></form></div>` : '';
+  const carsBar = (carsAll.length ? `<div class="card"><h2>My cars</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${carsAll.map(x => `<a class="btn ${x.id === m.id ? '' : 'alt'}" href="/me/switch/${x.id}">${fmtNum(x.number)}${x.make ? ' ' + h(x.make) : ''}</a>`).join('')}${carsAll.length < maxNumbers() && !pendM ? '<a class="btn alt" href="/numbers">+ Add another car (new number)</a>' : ''}</div></div>` : '') + pendBar;
   html(c.res, page('My car', `<h1>My car ${c2 ? '' : ''}</h1>${carsBar}${starsBanner}${c2}<div class="grid"><div>${await stickerHtml(m)}<p class="mut">Your sticker. <a href="/v/${m.token}">Public page</a> | <a href="/print-guide">How to print your sticker</a></p>${m.status === 'active' ? dlCard : ''}</div><div class="card"><h2>Membership</h2>${payBox}<p class="notice">${m.price >= 1000 ? t2('ship_club_me') : t2('ship_own_me')}</p>${m.price >= 1000 ? `<form method="post" action="/me/ship"><label>${tr('Shipping address')}</label><input name="ship_addr" maxlength="200" value="${h(m.ship_addr || '')}"><label>${tr('City')}</label><input name="ship_city" maxlength="80" value="${h(m.ship_city || '')}"><label>${tr('ZIP code')}</label><input name="ship_zip" maxlength="20" value="${h(m.ship_zip || '')}"><button>${tr('Save address')}</button></form>` : ''}</div></div>
 ${extraCards}<div class="card"><h2>Car details</h2><form method="post" action="/me/car"><div class="grid"><div><label>Make</label><input name="make" required maxlength="40" value="${h(m.make)}"></div><div><label>Model</label><input name="model" required maxlength="40" value="${h(m.model)}"></div><div><label>Year</label><input name="year" type="number" min="1950" max="2030" required value="${h(m.year)}"></div><div><label>City</label><input name="city" required maxlength="40" value="${h(m.city)}"></div><div><label>Country</label>${countrySelect(m.country)}</div><div><label>Name shown publicly</label><input name="show_name" required maxlength="40" value="${h(m.show_name)}"></div><div><label>Name on sticker</label><select name="sticker_name"><option value=""${!m.sticker_name ? ' selected' : ''}>First and second name</option><option value="first"${m.sticker_name === 'first' ? ' selected' : ''}>First name only</option><option value="second"${m.sticker_name === 'second' ? ' selected' : ''}>Second name only</option><option value="full"${m.sticker_name === 'full' ? ' selected' : ''}>Full name</option></select></div></div><button>Save</button></form>
 <h3>Car photos (${gen.length})</h3><p class="mut">Front, side, rear, engine bay. Take the photos yourself with your camera, live. Photos from the internet are not accepted.</p><div>${gen.map(p => `<img class="thumb" src="${thumbUrl(p)}">`).join(' ')}</div><input type="file" accept="image/*" capture="environment" id="carphoto" style="margin-top:10px"><button class="alt" onclick="up('carphoto',0)">Upload car photo</button></div>
