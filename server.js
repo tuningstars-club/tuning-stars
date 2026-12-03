@@ -866,7 +866,7 @@ ${pv}
 <div class="card"><h2>5. Text to show the print shop</h2><p>Copy and paste, or show this screen:</p>${shopBlock}</div><script>function cp(i){var t=document.getElementById(i).textContent;if(navigator.clipboard)navigator.clipboard.writeText(t);else{var r=document.createRange();r.selectNode(document.getElementById(i));getSelection().removeAllRanges();getSelection().addRange(r);document.execCommand("copy")}}</script>
 <div class="card"><h2>6. The sticker</h2><p>This is the design, at the size you choose:</p>
 <p><label for="msz" style="margin-right:8px">Size</label><select id="msz" onchange="mszch()" style="width:auto;display:inline-block">${mszOpts}</select></p>
-<div style="overflow-x:auto;padding:6px 0"><img id="mimg" src="/sample-sticker.svg" alt="The sticker design" style="width:270px;height:auto;border-radius:6px"></div>
+<div style="overflow-x:auto;padding:6px 0"><img id="mimg" src="/sample-sticker.svg?v=2" alt="The sticker design" style="width:270px;height:auto;border-radius:6px"></div>
 <p style="margin:4px 0"><span style="display:inline-block;width:90px;height:8px;border-left:2px solid #fff;border-right:2px solid #fff;border-bottom:2px solid #fff;vertical-align:middle"></span> <span class="mut" style="font-size:12px">= 10 cm at this scale</span></p>
 <p class="mut" style="font-size:12px"><span id="szl"></span> Shown smaller than real size; the white bar is a 10 cm reference at the same scale. The name, number, flag and stars are an example.</p></div>
 <p><a class="btn" href="/me">Back to My car</a></p>${mszScript}`, c.user));
