@@ -49,7 +49,7 @@ for (const sql of ['ALTER TABLE bids ADD COLUMN contact TEXT', 'ALTER TABLE user
 const COUNTRIES = JSON.parse(fs.readFileSync(path.join(__dirname, 'countries.json'), 'utf8'));
 const FLAGMAP = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'flags', 'map.json'), 'utf8')); } catch (e) { return {}; } })();
 const flagCache = {};
-function flagCode(country) { return country ? FLAGMAP[String(country).toLowerCase().trim()] || null : null; }
+function flagCode(country) { return country ? FLAGMAP[String(country).toLowerCase().replace(/[^a-z]/g, '')] || null : null; }
 function flagJpg(code) { if (!(code in flagCache)) { try { flagCache[code] = fs.readFileSync(path.join(__dirname, 'flags', code + '.jpg')); } catch (e) { flagCache[code] = null; } } return flagCache[code]; }
 function flagImgTag(country, style) { const code = flagCode(country); if (!code || !flagJpg(code)) return ''; return `<img src="/flags/${code}.jpg" alt="${h(country)}" style="${style}">`; }
 function flagSvgImg(country, x, y, w) { const code = flagCode(country); const jpg = code && flagJpg(code); if (!jpg) return ''; const hgt = w * 0.75, b64 = jpg.toString('base64'); return `<rect x="${x - 1.5}" y="${y - 1.5}" width="${w + 3}" height="${hgt + 3}" rx="2" fill="#fff"/><image x="${x}" y="${y}" width="${w}" height="${hgt}" href="data:image/jpeg;base64,${b64}" data-iw="240" data-ih="180"/>`; }
@@ -265,7 +265,7 @@ ${announceBar()}<header><a class="logo" href="/">BACKFIRE <b>STARS</b> &#9733;</
 }
 const imgUrl = p => `/img/${p.id}?v=${encodeURIComponent(p.created || '')}`;
 const thumbUrl = p => `/img/${p.id}?t=1&v=${encodeURIComponent(p.created || '')}`;
-async function qrSvg(token) { return QRCode.toString(`${BASE}/v/${token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }); }
+async function qrSvg(token, text) { return QRCode.toString(text || `${BASE}/v/${token}`, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }); }
 const GLY = JSON.parse(fs.readFileSync(path.join(__dirname, 'glyphs.json'), 'utf8'));
 // Sticker print sizes. The art is a fixed 2:1 design, so every size is a true 2:1 sticker: the printed sticker is exactly the size shown, the PDF page is the sticker size, no white sheet margin.
 const STICKER_SIZES = {
@@ -290,15 +290,15 @@ function outline(str, x, y, size, fill, o = {}) {
   for (const ch of str) { const g = GLY.g[ch]; if (g[1]) d += `<path transform="translate(${cx.toFixed(1)} 0) scale(1 -1)" d="${g[1]}"/>`; cx += g[0] + l / k; }
   return `<g transform="translate(${x} ${y}) scale(${k.toFixed(5)})" fill="${fill}"${o.opacity ? ` opacity="${o.opacity}"` : ''}>${d}</g>`;
 }
-async function stickerSvg(m, forDownload, sizeKey) {
+async function stickerSvg(m, forDownload, sizeKey, ov = {}) {
   const u = q1('SELECT name FROM users WHERE id=?', m.user_id);
-  const rt0 = q1('SELECT overall FROM ratings WHERE member_id=?', m.id); const starCount = starsOf(rt0 ? rt0.overall : 0);
+  const rt0 = q1('SELECT overall FROM ratings WHERE member_id=?', m.id); const starCount = ov.stars != null ? ov.stars : starsOf(rt0 ? rt0.overall : 0);
   const sp = (cx, cy, R) => { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? R * 0.4 : R, a = -Math.PI / 2 + i * Math.PI / 5; p.push((cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1)); } return p.join(' '); };
   let srow = ''; for (let i = 0; i < 5; i++) { const f = Math.max(0, Math.min(1, starCount - i)), cx = 440 + i * 33, cy = 258, R = 13, pts = sp(cx, cy, R); srow += `<polygon points="${pts}" fill="#12305e" stroke="#ffc400" stroke-width="1.2"/>`; if (f > 0) srow += f >= 1 ? `<polygon points="${pts}" fill="#ffc400"/>` : `<clipPath id="hsp${i}"><rect x="${cx - R}" y="${cy - R}" width="${(2 * R * f).toFixed(1)}" height="${2 * R}"/></clipPath><polygon points="${pts}" fill="#ffc400" clip-path="url(#hsp${i})"/>`; }
-  const name = String(m.show_name || (u && u.name) || '').trim().slice(0, 32).toUpperCase().replace(/[^\x20-\x7e]/g, c => c);
-  const qr = (await qrSvg(m.token)).replace(/<\?xml[^>]*>/, '').replace('<svg', '<svg x="44" y="58" width="184" height="184"');
+  const name = String(ov.name || m.show_name || (u && u.name) || '').trim().slice(0, 32).toUpperCase().replace(/[^\x20-\x7e]/g, c => c);
+  const qr = (await qrSvg(m.token, ov.qrText)).replace(/<\?xml[^>]*>/, '').replace('<svg', '<svg x="44" y="58" width="184" height="184"');
   const dom = BASE.replace(/^https?:\/\//, '').toUpperCase();
-  const num = fmtNum(m.number);
+  const num = fmtNum(ov.number != null ? ov.number : m.number);
   let chk = ''; for (const r of [0, 1]) for (let c = 0; c < 60; c++) if ((r + c) % 2 === 0) chk += `M${c * 10} ${r * 10}h10v10h-10z`;
   const star = (cx, cy, R) => { const p = []; for (let i = 0; i < 10; i++) { const r = i % 2 ? R * 0.4 : R, a = -Math.PI / 2 + i * Math.PI / 5; p.push((cx + r * Math.cos(a)).toFixed(1) + ',' + (cy + r * Math.sin(a)).toFixed(1)); } return `<polygon points="${p.join(' ')}" fill="#ffc400"/>`; };
   return `<svg xmlns="http://www.w3.org/2000/svg" ${forDownload ? `width="${sizeOf(sizeKey).w * 10}mm" height="${sizeOf(sizeKey).h * 10}mm" ` : 'style="width:100%;max-width:480px;height:auto" '}viewBox="0 0 600 300"><defs><linearGradient id="tsbg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a2a66"/><stop offset="1" stop-color="#04112b"/></linearGradient><linearGradient id="tsgo" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff1a8"/><stop offset=".35" stop-color="#e8b923"/><stop offset=".7" stop-color="#b8860b"/><stop offset="1" stop-color="#ffe27a"/></linearGradient><clipPath id="tsc"><rect width="600" height="300" rx="24"/></clipPath></defs>
@@ -308,7 +308,7 @@ async function stickerSvg(m, forDownload, sizeKey) {
 ${outline('BACKFIRE', 284, 78, 18, '#fff', { ls: 2, maxW: 106 })}${outline('STARS', 412, 78, 20, '#ffc400', { ls: 5 })}${star(560, 70, 13)}
 ${outline(num, 284, 174, 62, '#ff3b1f', { maxW: 262 })}${outline(num, 280, 170, 62, '#fff', { maxW: 262 })}
 <g transform="skewX(-20)"><rect x="330" y="194" width="270" height="40" fill="#ffc400"/></g>
-${outline(name, 292, 222, 22, '#0a1a3a', { maxW: 172 })}${flagSvgImg(m.country, 478, 202, 26)}
+${outline(name, 292, 222, 22, '#0a1a3a', { maxW: 172 })}${flagSvgImg(ov.country || m.country, 478, 202, 26)}
 ${outline('SCAN TO VERIFY', 290, 258, 10, '#cfd8ea', { ls: 2 })}${srow}</svg>`;
 }
 async function stickerHtml(m) { return await stickerSvg(m, false); }
@@ -868,7 +868,7 @@ ${pv}
 <p><label for="msz" style="margin-right:8px">Size</label><select id="msz" onchange="mszch()" style="width:auto;display:inline-block">${mszOpts}</select></p>
 <div style="overflow-x:auto;padding:6px 0"><img id="mimg" src="/sample-sticker.svg" alt="The sticker design" style="width:270px;height:auto;border-radius:6px"></div>
 <p style="margin:4px 0"><span style="display:inline-block;width:90px;height:8px;border-left:2px solid #fff;border-right:2px solid #fff;border-bottom:2px solid #fff;vertical-align:middle"></span> <span class="mut" style="font-size:12px">= 10 cm at this scale</span></p>
-<p class="mut" style="font-size:12px"><span id="szl"></span> Shown smaller than real size; the white bar is a 10 cm reference at the same scale. The name and number are an example.</p></div>
+<p class="mut" style="font-size:12px"><span id="szl"></span> Shown smaller than real size; the white bar is a 10 cm reference at the same scale. The name, number, flag and stars are an example.</p></div>
 <p><a class="btn" href="/me">Back to My car</a></p>${mszScript}`, c.user));
 });
 route('GET', '/ranking', async (c) => html(c.res, page('How ranking works', `<h1>${tr('How ranking works')}</h1>
@@ -971,7 +971,7 @@ route('GET', '/guide', async (c) => html(c.res, page('Photo guide', `<h1>Photo g
 <p><a class="btn" href="/numbers">Pick your number</a></p>`, c.user)));
 
 // ---------- v2 routes: language, verification, renewal, shipping, print queue ----------
-route('GET', '/sample-sticker.svg', async (c) => { c.res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'public,max-age=86400' }); c.res.end(fs.readFileSync(path.join(__dirname, 'sample-sticker.svg'))); });
+route('GET', '/sample-sticker.svg', async (c) => { const svg = await stickerSvg({ id: 0, user_id: 0, show_name: '', number: 1234, country: 'United States', token: '' }, false, null, { qrText: BASE + '/verify', stars: 4, name: 'EXAMPLE NAME' }); c.res.writeHead(200, { 'content-type': 'image/svg+xml', 'cache-control': 'public,max-age=3600' }); c.res.end(svg); });
 route('GET', '/vendor/jsqr.js', async (c) => { c.res.writeHead(200, { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public,max-age=86400' }); c.res.end(fs.readFileSync(path.join(__dirname, 'vendor', 'jsQR.js'))); });
 route('GET', '/flags/:code.jpg', async (c) => { const code = String(c.p.code || '').toLowerCase().replace(/[^a-z]/g, ''); const jpg = code && flagJpg(code); if (!jpg) { c.res.writeHead(404); return c.res.end(); } c.res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public,max-age=86400' }); c.res.end(jpg); });
 route('GET', '/fonts/:f', async (c) => {
