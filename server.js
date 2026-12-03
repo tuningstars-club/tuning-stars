@@ -426,9 +426,9 @@ const srcLabel = s => s === 'review' ? '<span class="pill ok">Scored by Backfire
 
 // ---------- payment ----------
 function kashierCfg() { // Payment Sessions API (test-api.kashier.io until KASHIER_MODE=live). Result is confirmed by webhook only, never by the browser redirect.
-  const mid = process.env.KASHIER_MERCHANT_ID, key = process.env.KASHIER_API_KEY, sec = process.env.KASHIER_SECRET_KEY;
-  if (!mid || !key || !sec) return null;
   const live = process.env.KASHIER_MODE === 'live';
+  const mid = process.env.KASHIER_MERCHANT_ID, key = (live && process.env.KASHIER_LIVE_API_KEY) || process.env.KASHIER_API_KEY, sec = (live && process.env.KASHIER_LIVE_SECRET_KEY) || process.env.KASHIER_SECRET_KEY; // live mode prefers the KASHIER_LIVE_* keys, so test keys stay in place until the switch
+  if (!mid || !key || !sec) return null;
   return { mid, key, sec, api: live ? 'https://api.kashier.io' : 'https://test-api.kashier.io' };
 }
 async function kashierSession(order, m, email) { // creates a session, returns its sessionUrl; stores our unique payment ref on the order so the webhook can match it
