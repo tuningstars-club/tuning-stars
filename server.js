@@ -72,7 +72,7 @@ try { db.exec('ALTER TABLE discounts ADD COLUMN groups TEXT'); } catch (e) { /* 
 if (!db.prepare("SELECT 1 FROM settings WHERE key='score_v2'").get()) { // one time: old 0-100 reviews go back to the queue, scores are recomputed on the 0-1000 scale
   db.exec("UPDATE ratings SET source='basic' WHERE source<>'basic'"); db.exec(`UPDATE members SET review_req='${new Date().toISOString()}' WHERE status='active'`); db.exec("INSERT INTO settings(key,value) VALUES('score_v2','1')");
 }
-for (const sql of ['ALTER TABLE users ADD COLUMN verify_photo BLOB', 'ALTER TABLE users ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN verify_status TEXT', 'ALTER TABLE members ADD COLUMN expires_at TEXT', 'ALTER TABLE members ADD COLUMN ship_addr TEXT', 'ALTER TABLE members ADD COLUMN ship_city TEXT', 'ALTER TABLE members ADD COLUMN ship_zip TEXT', 'ALTER TABLE members ADD COLUMN fulfil TEXT', 'ALTER TABLE members ADD COLUMN track TEXT', 'ALTER TABLE orders ADD COLUMN kind TEXT']) { try { db.exec(sql); } catch (e) { /* exists */ } }
+for (const sql of ['ALTER TABLE users ADD COLUMN verify_photo BLOB', 'ALTER TABLE users ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN verify_status TEXT', 'ALTER TABLE members ADD COLUMN expires_at TEXT', 'ALTER TABLE members ADD COLUMN ship_addr TEXT', 'ALTER TABLE members ADD COLUMN ship_city TEXT', 'ALTER TABLE members ADD COLUMN ship_zip TEXT', 'ALTER TABLE members ADD COLUMN fulfil TEXT', 'ALTER TABLE members ADD COLUMN track TEXT', 'ALTER TABLE orders ADD COLUMN kind TEXT', 'ALTER TABLE orders ADD COLUMN session_id TEXT']) { try { db.exec(sql); } catch (e) { /* exists */ } }
 const getSet = (k, d) => { const r = q1('SELECT value FROM settings WHERE key=?', k); return r && Number.isFinite(+r.value) ? +r.value : d; };
 
 // ---- Multi-number accounts: drop the one-member-per-user limit (safe table rebuild, existing ids and numbers keep working) ----
@@ -481,7 +481,7 @@ function kashierCfg() { // Payment Sessions API (test-api.kashier.io until KASHI
   const live = process.env.KASHIER_MODE === 'live';
   const mid = process.env.KASHIER_MERCHANT_ID, key = (live && process.env.KASHIER_LIVE_API_KEY) || process.env.KASHIER_API_KEY, sec = (live && process.env.KASHIER_LIVE_SECRET_KEY) || process.env.KASHIER_SECRET_KEY; // live mode prefers the KASHIER_LIVE_* keys, so test keys stay in place until the switch
   if (!mid || !key || !sec) return null;
-  return { mid, key, sec, api: live ? 'https://api.kashier.io' : 'https://test-api.kashier.io' };
+  return { mid, key, sec, api: process.env.KASHIER_API_BASE || (live ? 'https://api.kashier.io' : 'https://test-api.kashier.io') };
 }
 async function kashierSession(order, m, email) { // creates a session, returns its sessionUrl; stores our unique payment ref on the order so the webhook can match it
   const k = kashierCfg(); if (!k) return null;
@@ -493,8 +493,41 @@ async function kashierSession(order, m, email) { // creates a session, returns i
     description: `Backfire Stars membership #${m.number}`, customer: { email: email || '', reference: String(m.id) } }) });
   const b = await r.json().catch(() => null);
   if (!r.ok || !b || !b.sessionUrl) { console.error('kashier session failed:', r.status, JSON.stringify(b).slice(0, 300)); return null; }
-  run('UPDATE orders SET ref=? WHERE id=?', ref, order.id);
+  run('UPDATE orders SET ref=?, session_id=? WHERE id=?', ref, kashierSessionId(b), order.id);
   return b.sessionUrl;
+}
+function kashierSessionId(b) { // the session id from the create response, or out of its sessionUrl
+  if (!b) return null;
+  if (b.sessionId) return String(b.sessionId);
+  if (b.data && b.data.sessionId) return String(b.data.sessionId);
+  const m = /\/session\/([A-Za-z0-9_-]+)/.exec(String(b.sessionUrl || ''));
+  return m ? m[1] : null;
+}
+async function kashierSessionStatus(order) { // ask Kashier directly, for when the webhook never arrives or does not verify
+  const k = kashierCfg(); if (!k || !order || !order.session_id) return null;
+  try {
+    const r = await fetch(`${k.api}/v3/payment/sessions/${encodeURIComponent(order.session_id)}/payment`, { headers: { Authorization: k.sec } });
+    const b = await r.json().catch(() => null);
+    if (!r.ok || !b || !b.data) return null;
+    return { status: String(b.data.status || ''), amount: b.data.amount, currency: b.data.currency };
+  } catch (e) { console.error('kashier status error:', e.message); return null; }
+}
+async function confirmKashierOrder(order) { // idempotent: activate only when Kashier itself reports SUCCESS with the right amount
+  if (!order || order.status !== 'pending') return 'not pending';
+  const st = await kashierSessionStatus(order); if (!st) return 'no status';
+  if (st.status !== 'SUCCESS') return 'status ' + st.status;
+  if (Math.abs(+st.amount - +order.amount) > 0.01 || String(st.currency) !== (order.currency || 'USD')) return `amount/currency mismatch (${st.amount} ${st.currency})`;
+  activate(order.member_id, 'kashier', order.ref || order.session_id);
+  return 'activated member ' + order.member_id + ' order ' + order.id;
+}
+const kashierCheckAt = new Map(); // order id -> last status check (a throttle, per process)
+async function maybeConfirmKashier(m) { // safety net for a webhook that never arrives: check an unfinished session now and then
+  if (!m || m.status === 'active' || !kashierCfg()) return;
+  const o = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' AND session_id IS NOT NULL ORDER BY id DESC LIMIT 1`, m.id);
+  if (!o) return;
+  const last = kashierCheckAt.get(o.id) || 0; if (Date.now() - last < 60000) return;
+  kashierCheckAt.set(o.id, Date.now());
+  try { const r = await confirmKashierOrder(o); if (!/^(not pending|status )/.test(r)) console.log('kashier sweep:', r); } catch (e) { console.error('kashier sweep error:', e.message); }
 }
 function activate(memberId, method, ref) {
   const m = q1('SELECT * FROM members WHERE id=?', memberId); if (!m) return;
@@ -744,9 +777,13 @@ route('POST', '/me/release', async (c) => {
 });
 route('GET', '/me', async (c) => {
   if (!need(c)) return;
-  const m = curM(c.user);
+  let m = curM(c.user);
   if (!m) return redirect(c.res, '/numbers');
   sweepHolds(); if (m.status === 'reserved' && m.hold_until < new Date().toISOString()) return redirect(c.res, '/me');
+  if (c.url.searchParams.get('paid') === 'check') { // back from the payment page: confirm with Kashier instead of trusting the redirect
+    try { const po = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' AND session_id IS NOT NULL ORDER BY id DESC LIMIT 1`, m.id); if (po) { const r = await confirmKashierOrder(po); if (!/^(not pending|status )/.test(r)) console.log('kashier return check:', r); } } catch (e) { console.error('kashier return check error:', e.message); }
+  } else { try { await maybeConfirmKashier(m); } catch (e) { console.error('kashier sweep error:', e.message); } }
+  m = q1('SELECT * FROM members WHERE id=?', m.id) || m;
   const order = q1(`SELECT * FROM orders WHERE member_id=? ORDER BY id DESC LIMIT 1`, m.id);
   const mods = q('SELECT * FROM mods WHERE member_id=? ORDER BY id', m.id);
   const gen = q('SELECT id,created FROM photos WHERE member_id=? AND mod_id IS NULL', m.id);
@@ -1265,10 +1302,18 @@ route('POST', '/api/webhooks/kashier', async (c) => { // Kashier event: verify x
   let result = 'ignored: not json', code = 200, b = null; try { b = JSON.parse(raw); } catch { b = null; }
   if (!k) result = 'ignored: kashier not configured';
   else if (b && b.data && Array.isArray(b.data.signatureKeys)) {
-    const d = b.data; const sig = String(c.req.headers['x-kashier-signature'] || '').toLowerCase();
+    const d = b.data; const hdr = String(c.req.headers['x-kashier-signature'] || '').toLowerCase();
+    const bodySig = String(d.kashierSignature || b.kashierSignature || '').toLowerCase(); const sig = hdr || bodySig;
     const payload = [...d.signatureKeys].sort().map(kk => kk + '=' + encodeURIComponent(d[kk] == null ? '' : String(d[kk]))).join('&');
-    const expect = crypto.createHmac('sha256', k.key).update(payload).digest('hex');
-    if (sig !== expect) { result = 'bad signature'; code = 400; }
+    const hmac = kk => crypto.createHmac('sha256', kk).update(payload).digest('hex');
+    const apiMatch = !!k.key && hmac(k.key) === sig, secMatch = !!k.sec && hmac(k.sec) === sig;
+    const where = hdr ? 'header' : (bodySig ? 'body' : 'none');
+    if (!sig || (!apiMatch && !secMatch)) {
+      result = `bad signature (${where} signature, api-key ${apiMatch ? 'ok' : 'no'}, secret-key ${secMatch ? 'ok' : 'no'})`;
+      const ord = d.merchantOrderId ? q1('SELECT * FROM orders WHERE ref=?', String(d.merchantOrderId)) : null; // do not trust an unverified payload: ask Kashier instead
+      if (ord && d.status === 'SUCCESS') result += ' / asked Kashier: ' + (await confirmKashierOrder(ord));
+      code = 400;
+    }
     else if (d.status === 'SUCCESS') {
       const order = d.merchantOrderId ? q1('SELECT * FROM orders WHERE ref=?', String(d.merchantOrderId)) : null;
       if (!order) result = 'unknown order ref ' + d.merchantOrderId;
