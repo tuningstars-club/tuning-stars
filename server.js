@@ -993,7 +993,23 @@ route('GET', '/sticker/:token.pdf', async (c) => {
 // ---------- password reset (admin-issued link) ----------
 const sha = x => crypto.createHash('sha256').update(x).digest('hex');
 const contactLine = () => `<a class="btn" href="${mailLink('Password reset request')}">Email the club: ${CONTACT_EMAIL}</a>${WA ? ` <a class="btn alt" href="${waLink('Hello Backfire Stars, I forgot my password. My account email is: ')}">WhatsApp</a>` : ''}`;
-route('GET', '/forgot', async (c) => html(c.res, page('Forgot password', `<h1>Forgot your password?</h1><div class="card"><p>Password resets are handled by the club. Contact us and send us the address of your account. The club admin will send you a personal reset link that works for 24 hours.</p><p>${contactLine()}</p></div>`, c.user)));
+const forgotForm = (note = '', err = false) => `<h1>${tr('Forgot your password?')}</h1>${note ? msg(note, err) : ''}<div class="card"><p>${tr('Enter the email of your account. We send you a link to choose a new password. The link works for 1 hour.')}</p><form method="post"><label>${tr('Email')}</label><input name="email" type="email" required maxlength="120" autocomplete="email"><button>${tr('Send me the reset link')}</button></form><p class="mut"><a href="/login">${tr('Back to log in')}</a></p></div>`;
+route('GET', '/forgot', async (c) => html(c.res, page('Forgot password', forgotForm(), c.user)));
+route('POST', '/forgot', async (c) => {
+  const f = await form(c.req); const email = String(f.email || '').trim().toLowerCase().slice(0, 120);
+  const done = () => html(c.res, page('Forgot password', `<h1>${tr('Check your email')}</h1><div class="card"><p>${tr('If this email has an account, we sent a reset link to it. The link works for 1 hour. Check your spam folder too.')}</p><p><a class="btn" href="/login">${tr('Back to log in')}</a></p></div>`, c.user));
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return html(c.res, page('Forgot password', forgotForm('Please enter a valid email.', true), c.user), 400);
+  if (!throttle('fp-all', 60, 3600e3) || !throttle('fp:' + email, 3, 3600e3)) return html(c.res, page('Forgot password', forgotForm('Too many requests. Please try again in a while.', true), c.user), 429);
+  const u = q1('SELECT * FROM users WHERE lower(email)=?', email);
+  if (u) {
+    const t = crypto.randomBytes(24).toString('hex'); run('DELETE FROM resets WHERE user_id=?', u.id);
+    run('INSERT INTO resets(hash,user_id,expires) VALUES(?,?,?)', sha(t), u.id, new Date(Date.now() + 3600e3).toISOString());
+    const link = BASE + '/reset/' + t;
+    const ok = await sendMail(u.email, 'Reset your Backfire Stars password', `Hello ${String(u.name || '').split(' ')[0] || ''},\n\nSomeone asked to reset the password of your Backfire Stars account. To choose a new password open this link. It works for 1 hour and only once:\n\n${link}\n\nIf it was not you, ignore this email. Your password stays the same.\n\n---\nطلب أحدهم إعادة تعيين كلمة مرور حسابك في Backfire Stars. لاختيار كلمة مرور جديدة افتح الرابط أعلاه. الرابط صالح لمدة ساعة واحدة ولمرة واحدة. إذا لم تكن أنت، تجاهل هذه الرسالة.\n`);
+    if (!ok) console.error('reset email not sent for user', u.id);
+  }
+  done();
+});
 route('POST', '/admin/reset/:uid', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
   const t = crypto.randomBytes(24).toString('hex'); run('DELETE FROM resets WHERE user_id=?', +c.p.uid);
@@ -1001,7 +1017,7 @@ route('POST', '/admin/reset/:uid', async (c) => {
   redirect(c.res, '/admin?rl=' + t);
 });
 const resetForm = (e = '') => `<h1>Set a new password</h1>${msg(e, true)}<form method="post" class="card"><label>New password (min 8 characters)</label><input name="new" type="password" minlength="8" required><button>Save password</button></form>`;
-route('GET', '/reset/:t', async (c) => { const r = q1('SELECT * FROM resets WHERE hash=?', sha(c.p.t)); if (!r || r.expires < new Date().toISOString()) return html(c.res, page('Reset', '<h1>Link expired or invalid</h1><p>Ask the club for a new reset link.</p>', c.user), 400); html(c.res, page('Reset', resetForm(), c.user)); });
+route('GET', '/reset/:t', async (c) => { const r = q1('SELECT * FROM resets WHERE hash=?', sha(c.p.t)); if (!r || r.expires < new Date().toISOString()) return html(c.res, page('Reset', '<h1>Link expired or invalid</h1><p>Reset links work for 1 hour and only once.</p><p><a class="btn" href="/forgot">Get a new reset link</a></p>', c.user), 400); html(c.res, page('Reset', resetForm(), c.user)); });
 route('POST', '/reset/:t', async (c) => {
   const r = q1('SELECT * FROM resets WHERE hash=?', sha(c.p.t)); if (!r || r.expires < new Date().toISOString()) return html(c.res, page('Reset', '<h1>Link expired or invalid</h1>', c.user), 400);
   const f = await form(c.req); if ((f.new || '').length < 8) return html(c.res, page('Reset', resetForm('Password needs 8+ characters.'), c.user), 400);
