@@ -320,7 +320,7 @@ h1.hero::after{display:none}h1.hero{font-size:32px;line-height:1.15}h1.hero .slg
 `;
 function page(title, body, user, extra = '') {
   return `<!doctype html><html lang="${L()}" dir="${L() === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a2a66"><meta name="description" content="Numbered QR car stickers for tuning fans. Pick your number, rate your car, climb the leaderboard and let anyone verify your sticker."><meta property="og:type" content="website"><meta property="og:site_name" content="Backfire Stars"><meta property="og:title" content="${h(title)} - Backfire Stars"><meta property="og:description" content="Your number. Your stars. Numbered QR car stickers for tuning fans: rate, rank and verify."><meta property="og:image" content="${BASE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${BASE}/og.png"><title>${h(title)} - Backfire Stars</title><style>${CSS}</style></head><body>
-${announceBar()}<header><a class="logo" href="/">BACKFIRE <b>STARS</b> &#9733;</a><div class="lang"><a href="/lang/en">EN</a><a href="/lang/ar">عربي</a><a href="/lang/fr">FR</a></div><button type="button" class="burger" id="bg" aria-label="Menu" aria-expanded="false" aria-controls="mn" onclick="var h=this.closest('header');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>${tr('Menu')}</span></button><nav id="mn"><a class="nv" href="/">${ic('home')}<span>${tr('Home')}</span></a><a class="nv" href="/numbers">${ic('hash')}<span>${tr('Pick a number')}</span></a><a class="nv" href="/leaderboard">${ic('trophy')}<span>${tr('Leaderboard')}</span></a><a class="nv" href="/about">${({ en: 'What is Backfire Stars', ar: 'ما هو Backfire Stars', fr: "Qu'est-ce que Backfire Stars" })[L()] || 'What is Backfire Stars'}</a><a class="nv" href="/verify">${ic('scan')}<span>${tr('Verify a sticker')}</span></a>${user ? `<a class="nv" href="/me">${ic('car')}<span>${tr('My car')}</span></a>${q1(`SELECT 1 x FROM members WHERE user_id=? AND status='active'`, user.id) ? `<a class="nv" href="/sell">${ic('tag')}<span>${tr('Sell')}</span></a><a class="nv" href="/me#invite">${ic('gift')}<span>${tr('Invite friends')}</span></a>` : ''}${isAdmin(user) ? `<a class="nv" href="/admin">${ic('gear')}<span>${tr('Admin')}</span></a>` : ''}<a class="nv sm" href="/profile">${tr('My profile')}</a><a class="nv sm" href="/password">${tr('Password')}</a><a class="nv sm" href="/logout">${tr('Log out')}</a>` : `<a class="nv" href="/login">${ic('user')}<span>${tr('Log in')}</span></a><a class="btn nv-join" href="/signup">${tr('Join')}</a>`}</nav></header><div class="chk"></div>
+${announceBar()}<header><a class="logo" href="/">BACKFIRE <b>STARS</b> &#9733;</a><div class="lang"><a href="/lang/en">EN</a><a href="/lang/ar">عربي</a><a href="/lang/fr">FR</a></div><button type="button" class="burger" id="bg" aria-label="Menu" aria-expanded="false" aria-controls="mn" onclick="var h=this.closest('header');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>${tr('Menu')}</span></button><nav id="mn"><a class="nv" href="/">${ic('home')}<span>${tr('Home')}</span></a><a class="nv" href="/numbers">${ic('hash')}<span>${tr('Pick a number')}</span></a><a class="nv" href="/leaderboard">${ic('trophy')}<span>${tr('Leaderboard')}</span></a><a class="nv" href="/about">${({ en: 'What is Backfire Stars', ar: 'ما هو Backfire Stars', fr: "Qu'est-ce que Backfire Stars" })[L()] || 'What is Backfire Stars'}</a><a class="nv" href="/verify">${ic('scan')}<span>${tr('Verify a sticker')}</span></a>${user ? `<a class="nv" href="/me">${ic('car')}<span>${tr('My car')}</span></a>${q1(`SELECT 1 x FROM members WHERE user_id=? AND status='active'`, user.id) ? `<a class="nv" href="/sell">${ic('tag')}<span>${tr('Transfer')}</span></a><a class="nv" href="/me#invite">${ic('gift')}<span>${tr('Invite friends')}</span></a>` : ''}${isAdmin(user) ? `<a class="nv" href="/admin">${ic('gear')}<span>${tr('Admin')}</span></a>` : ''}<a class="nv sm" href="/profile">${tr('My profile')}</a><a class="nv sm" href="/password">${tr('Password')}</a><a class="nv sm" href="/logout">${tr('Log out')}</a>` : `<a class="nv" href="/login">${ic('user')}<span>${tr('Log in')}</span></a><a class="btn nv-join" href="/signup">${tr('Join')}</a>`}</nav></header><div class="chk"></div>
 <main>${promoBanner()}${body}</main><div class="chk"></div><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">${t2('footer')}<br><a href="/terms">${tr('Terms & privacy')}</a> | <a href="/privacy">Privacy</a> | <a href="/contact">${tr('Contact us')}</a> | <a href="/faq">FAQ</a> | <a href="/ranking">How ranking works</a> | <a href="/print-guide">How to print your sticker</a> | <a href="/guide">${tr('Photo guide')}</a> | <a href="${mailLink()}">${tr('Contact:')} ${CONTACT_EMAIL}</a>${WA ? ` | <a href="${waLink()}">WhatsApp</a>` : ''}</footer>${extra}</body></html>`;
 }
 const imgUrl = p => `/img/${p.id}?v=${encodeURIComponent(p.created || '')}`;
@@ -1393,33 +1393,35 @@ Object.assign(T, {
   "No refunds: once the payment is confirmed it cannot be cancelled or refunded. Before you pay, you can leave this page and nothing is charged.": { ar: "مفيش استرجاع: بعد تأكيد الدفع مينفعش يتلغى أو يتسترد. قبل ما تدفع تقدر تخرج من الصفحة ومفيش أي خصم.", fr: "Aucun remboursement : une fois le paiement confirmé, il ne peut être ni annulé ni remboursé. Avant de payer, vous pouvez quitter cette page sans rien débourser." },
   "The club does not print or ship stickers. You download the print file and print it yourself at any print shop.": { ar: "النادي لا يطبع ولا يشحن الاستيكرات. تحمّل ملف الطباعة وتطبعه بنفسك في أي مطبعة.", fr: "Le club n'imprime ni n'expédie les stickers. Vous téléchargez le fichier d'impression et vous l'imprimez vous-même chez n'importe quel imprimeur." },
   "confirm_renew": { en: "US$%P is the price for the first year. The membership does not renew by itself: renewing is a separate payment of US$%R per year, and only if you choose to renew.", ar: "US$%P هو سعر السنة الأولى. العضوية متتجددش لوحدها: التجديد دفعة منفصلة US$%R في السنة، وبس لو انت اخترت تجدد.", fr: "US$%P est le prix de la première année. L'adhésion ne se renouvelle pas toute seule : le renouvellement est un paiement séparé de US$%R par an, uniquement si vous le choisissez." },
-  "Sell my number": { ar: "بيع رقمي", fr: "Vendre mon numéro" },
-  "Sell a number": { ar: "بيع رقم", fr: "Vendre un numéro" },
-  "Number to sell": { ar: "الرقم اللي عايز تبيعه", fr: "Numéro à vendre" },
+  "Transfer my number": { ar: "نقل رقمي", fr: "Transférer mon numéro" },
+  "Transfer a number": { ar: "نقل رقم", fr: "Transférer un numéro" },
+  "Number to transfer": { ar: "الرقم اللي عايز تنقله", fr: "Numéro à transférer" },
   "Buyer's email": { ar: "إيميل المشتري", fr: "E-mail de l'acheteur" },
   "Buyer's phone with country code": { ar: "تليفون المشتري مع كود الدولة", fr: "Téléphone de l'acheteur avec l'indicatif" },
   "Send the confirmation codes": { ar: "ابعت أكواد التأكيد", fr: "Envoyer les codes de confirmation" },
   "The buyer gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the buyer already has a Backfire Stars account, use the email of that account.": { ar: "المشتري هيجيله إيميل فيه لينك وكود من 6 أرقام، وأنت كمان. مفيش حاجة بتتنقل غير لما الاتنين تأكدوا. الأكواد صالحة 24 ساعة. لو المشتري عنده حساب في Backfire Stars، استخدم إيميل الحساب ده.", fr: "L'acheteur reçoit un e-mail avec un lien et un code à 6 chiffres, et vous aussi. Rien ne bouge avant que vous ayez confirmé tous les deux. Les codes sont valables 24 heures. Si l'acheteur a déjà un compte Backfire Stars, utilisez l'e-mail de ce compte." },
   "The number moves with everything attached to it: the car details, the photos, the modifications and the rating. The sticker you already printed keeps working and its QR code will show the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": { ar: "الرقم بيتنقل بكل اللي مربوط بيه: بيانات العربية والصور والتعديلات والتقييم. الاستيكر اللي طبعته بيفضل شغال، والـ QR بتاعه هيوري المالك الجديد. الاتنين بتأكدوا بكود بيجيلهم على إيميلهم، وكل خطوة مسجلة عند النادي.", fr: "Le numéro part avec tout ce qui y est rattaché : les détails de la voiture, les photos, les modifications et la note. L'autocollant déjà imprimé continue de fonctionner et son QR code affichera le nouveau propriétaire. Vous confirmez tous les deux avec un code envoyé à votre propre e-mail, et chaque étape est enregistrée par le club." },
   "I understand that after the buyer and I both confirm, this number and its car move to the buyer and I cannot undo it.": { ar: "فاهم إنه بعد ما أنا والمشتري نأكد، الرقم والعربية بتاعته بيتنقلوا للمشتري ومش هقدر أرجع في كلامي.", fr: "Je comprends qu'après confirmation des deux côtés, ce numéro et sa voiture passent à l'acheteur et je ne peux plus revenir en arrière." },
+  "Transfer": { ar: "نقل", fr: "Transférer" },
+  "Any money agreed between the two of you is between you; the club takes no fee for a transfer.": { ar: "أي فلوس تتفقوا عليها بينكم انتوا الاتنين، والنادي مش بياخد أي عمولة على النقل.", fr: "Tout montant convenu entre vous deux vous concerne : le club ne prend aucune commission sur un transfert." },
   "Transfer in progress": { ar: "نقل جارٍ", fr: "Transfert en cours" },
   "Open my confirmation page": { ar: "افتح صفحة التأكيد بتاعتي", fr: "Ouvrir ma page de confirmation" },
   "Cancel this transfer": { ar: "إلغاء هذا النقل", fr: "Annuler ce transfert" },
   "Cancel this transfer? Nothing changes and the number stays yours.": { ar: "تلغي النقل ده؟ مفيش أي تغيير والرقم يفضل معاك.", fr: "Annuler ce transfert ? Rien ne change et le numéro reste le vôtre." },
   "Codes sent. Check your email and the buyer's email.": { ar: "الأكواد اتبعتت. شوف إيميلك وإيميل المشتري.", fr: "Codes envoyés. Vérifiez votre e-mail et celui de l'acheteur." },
   "Transfer canceled. The number stays yours.": { ar: "النقل اتلغى. الرقم فضل معاك.", fr: "Transfert annulé. Le numéro reste le vôtre." },
-  "No number to sell": { ar: "مافيش رقم تبيعه", fr: "Aucun numéro à vendre" },
-  "Selling is for members with an active, paid number that has not expired.": { ar: "البيع للأعضاء اللي عندهم رقم نشط ومدفوع ولسه ما انتهاش.", fr: "La vente est réservée aux membres dont le numéro est actif, payé et non expiré." },
+  "No number to transfer": { ar: "مافيش رقم تنقله", fr: "Aucun numéro à transférer" },
+  "Transferring is for members with an active, paid number that has not expired.": { ar: "النقل للأعضاء اللي عندهم رقم نشط ومدفوع ولسه ما انتهاش.", fr: "Le transfert est réservé aux membres dont le numéro est actif, payé et non expiré." },
   "My numbers": { ar: "أرقامي", fr: "Mes numéros" },
   "Valid until": { ar: "صالح حتى", fr: "Valable jusqu'au" },
   "Public page": { ar: "الصفحة العامة", fr: "Page publique" },
-  "Confirm the sale": { ar: "تأكيد البيع", fr: "Confirmer la vente" },
-  "Confirm selling": { ar: "تأكيد بيع", fr: "Confirmer la vente de" },
-  "You are selling": { ar: "أنت بتبيع", fr: "Vous vendez" },
+  "Confirm the transfer": { ar: "تأكيد النقل", fr: "Confirmer le transfert" },
+  "Confirm the transfer of": { ar: "تأكيد نقل", fr: "Confirmer le transfert de" },
+  "You are transferring": { ar: "أنت بتنقل", fr: "Vous transférez" },
   "Type the 6-digit code we sent to your email to confirm.": { ar: "اكتب الكود المكوّن من 6 أرقام اللي بعتناه على إيميلك للتأكيد.", fr: "Saisissez le code à 6 chiffres envoyé à votre e-mail pour confirmer." },
   "Type the 6-digit code we sent to your email to accept.": { ar: "اكتب الكود المكوّن من 6 أرقام اللي بعتناه على إيميلك للقبول.", fr: "Saisissez le code à 6 chiffres envoyé à votre e-mail pour accepter." },
   "Code from your email": { ar: "الكود اللي في إيميلك", fr: "Code reçu par e-mail" },
-  "Only confirm if you really want to sell this number. When the buyer confirms too, the number and its car move to their account and it cannot be undone.": { ar: "أكّد بس لو فعلاً عايز تبيع الرقم ده. لما المشتري يأكد كمان، الرقم والعربية بيتنقلوا لحسابه ومش هينفع ترجع.", fr: "Ne confirmez que si vous voulez vraiment vendre ce numéro. Quand l'acheteur confirme aussi, le numéro et sa voiture passent sur son compte et c'est irréversible." },
+  "Only confirm if you really want to transfer this number. When the buyer confirms too, the number and its car move to their account and it cannot be undone.": { ar: "أكّد بس لو فعلاً عايز تنقل الرقم ده. لما المشتري يأكد كمان، الرقم والعربية بيتنقلوا لحسابه ومش هينفع ترجع.", fr: "Ne confirmez que si vous voulez vraiment transférer ce numéro. Quand l'acheteur confirme aussi, le numéro et sa voiture passent sur son compte et c'est irréversible." },
   "The code works until": { ar: "الكود صالح لحد", fr: "Le code est valable jusqu'au" },
   "You confirmed": { ar: "أنت أكّدت", fr: "Vous avez confirmé" },
   "The number moves as soon as the buyer confirms with their own code. The codes work until": { ar: "الرقم بيتنقل أول ما المشتري يأكد بكوده. الأكواد صالحة لحد", fr: "Le numéro est transféré dès que l'acheteur confirme avec son propre code. Les codes sont valables jusqu'au" },
@@ -1446,10 +1448,10 @@ Object.assign(T, {
   "Log in with that email to see the number in My car.": { ar: "سجّل الدخول بالإيميل ده عشان تشوف الرقم في عربيتي.", fr: "Connectez-vous avec cet e-mail pour voir le numéro dans Ma voiture." },
   "This transfer is closed": { ar: "النقل ده مقفول", fr: "Ce transfert est clos" },
   "This transfer can no longer be accepted.": { ar: "النقل ده مش ممكن يتقبل بعد كده.", fr: "Ce transfert ne peut plus être accepté." },
-  "This transfer can no longer be confirmed. Start a new one from the Sell page if you still want to sell this number.": { ar: "النقل ده مش ممكن يتأكد بعد كده. ابدأ نقل جديد من صفحة البيع لو لسه عايز تبيع الرقم.", fr: "Ce transfert ne peut plus être confirmé. Recommencez depuis la page Vendre si vous voulez toujours vendre ce numéro." },
+  "This transfer can no longer be confirmed. Start a new one from the transfer page if you still want to transfer this number.": { ar: "النقل ده مش ممكن يتأكد بعد كده. ابدأ نقل جديد من صفحة النقل لو لسه عايز تنقل الرقم.", fr: "Ce transfert ne peut plus être confirmé. Recommencez depuis la page de transfert si vous voulez toujours transférer ce numéro." },
   "This link is not valid.": { ar: "الرابط غير صالح.", fr: "Ce lien n'est pas valide." },
   "This link is not valid. Open the link from the email.": { ar: "الرابط غير صالح. افتح اللينك اللي في الإيميل.", fr: "Ce lien n'est pas valide. Ouvrez le lien de l'e-mail." },
-  "This link is not valid. Open the link from the email, or start again from the Sell page.": { ar: "الرابط غير صالح. افتح اللينك اللي في الإيميل، أو ابدأ من جديد من صفحة البيع.", fr: "Ce lien n'est pas valide. Ouvrez le lien de l'e-mail, ou recommencez depuis la page Vendre." },
+  "This link is not valid. Open the link from the email, or start again from the transfer page.": { ar: "الرابط غير صالح. افتح اللينك اللي في الإيميل، أو ابدأ من جديد من صفحة النقل.", fr: "Ce lien n'est pas valide. Ouvrez le lien de l'e-mail, ou recommencez depuis la page de transfert." },
   "Wrong code": { ar: "كود غلط", fr: "Code incorrect" },
   "That code is not right. Check the email we sent you and type the 6 digits again.": { ar: "الكود مش صح. شوف الإيميل اللي بعتناه واكتب الـ 6 أرقام تاني.", fr: "Ce code n'est pas correct. Vérifiez l'e-mail envoyé et saisissez à nouveau les 6 chiffres." },
   "Try again": { ar: "حاول تاني", fr: "Réessayer" },
@@ -1554,17 +1556,18 @@ route('GET', '/sell', async (c) => {
   const open = q(`SELECT * FROM transfers WHERE seller_uid=? AND status IN ('pending','ready') ORDER BY id DESC`, c.user.id);
   const sent = c.url.searchParams.get('sent'), canceled = c.url.searchParams.get('canceled'), err = c.url.searchParams.get('err');
   const openCard = open.map(t => `<div class="card"><h2>${tr('Transfer in progress')}</h2><p><b class="num">${fmtNum(t.number)}</b> <span>to</span> <b>${h(t.buyer_email)}</b> ${trPill(t)}</p><p class="mut"><span>${tr('Started')}</span> ${h(trDate(t.created))} &middot; <span>${tr('Codes expire')}</span> ${h(trDate(t.expires))}</p><p><a class="btn alt" href="/transfer/s/${h(t.seller_tok)}">${tr('Open my confirmation page')}</a></p><form method="post" action="/sell/cancel/${t.id}" onsubmit="return confirm('${tr('Cancel this transfer? Nothing changes and the number stays yours.')}')"><button class="alt">${tr('Cancel this transfer')}</button></form></div>`).join('');
-  const numCard = mine.length ? `<div class="card"><h2>${tr('Sell a number')}</h2>
+  const numCard = mine.length ? `<div class="card"><h2>${tr('Transfer a number')}</h2>
 <p class="mut">${tr('The number moves with everything attached to it: the car details, the photos, the modifications and the rating. The sticker you already printed keeps working and its QR code will show the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.')}</p>
+<p class="mut">${tr('Any money agreed between the two of you is between you; the club takes no fee for a transfer.')}</p>
 <form method="post" action="/sell">
-<label>${tr('Number to sell')}</label><select name="member" required>${mine.map(x => `<option value="${x.id}">${fmtNum(x.number)} &middot; ${h(carTitle(x))}</option>`).join('')}</select>
+<label>${tr('Number to transfer')}</label><select name="member" required>${mine.map(x => `<option value="${x.id}">${fmtNum(x.number)} &middot; ${h(carTitle(x))}</option>`).join('')}</select>
 <label>${tr("Buyer's email")}</label><input name="buyer_email" type="email" required maxlength="120" placeholder="buyer@example.com">
 <label>${tr("Buyer's phone with country code")}</label><input name="buyer_phone" required maxlength="30" inputmode="tel" placeholder="+20...">
 <label style="display:flex;gap:8px;color:var(--tx)"><input type="checkbox" name="ok" style="width:auto;margin-top:6px" required> <span>${tr('I understand that after the buyer and I both confirm, this number and its car move to the buyer and I cannot undo it.')}</span></label>
 <button>${tr('Send the confirmation codes')}</button></form>
-<p class="mut">${tr('The buyer gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the buyer already has a Backfire Stars account, use the email of that account.')}</p></div>` : `<div class="card"><h2>${tr('No number to sell')}</h2><p>${tr('Selling is for members with an active, paid number that has not expired.')}</p><p><a class="btn" href="/numbers">${tr('Pick a number')}</a></p></div>`;
+<p class="mut">${tr('The buyer gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the buyer already has a Backfire Stars account, use the email of that account.')}</p></div>` : `<div class="card"><h2>${tr('No number to transfer')}</h2><p>${tr('Transferring is for members with an active, paid number that has not expired.')}</p><p><a class="btn" href="/numbers">${tr('Pick a number')}</a></p></div>`;
   const listCard = mine.length ? `<div class="card"><h2>${tr('My numbers')}</h2><table><tr><th>${tr('Number')}</th><th>${tr('Car')}</th><th>${tr('Valid until')}</th><th></th></tr>${mine.map(x => `<tr><td class="num">${fmtNum(x.number)}</td><td>${h(carTitle(x))}</td><td>${h((x.expires_at || '').slice(0, 10) || '—')}</td><td><a href="/v/${h(x.token)}">${tr('Public page')}</a></td></tr>`).join('')}</table></div>` : '';
-  html(c.res, page('Sell', `<h1>${tr('Sell my number')}</h1>${sent ? msg(tr('Codes sent. Check your email and the buyer\'s email.'), false) : ''}${canceled ? msg(tr('Transfer canceled. The number stays yours.'), false) : ''}${err ? msg(h(err), true) : ''}${openCard}${numCard}${listCard}`, c.user));
+  html(c.res, page('Transfer', `<h1>${tr('Transfer my number')}</h1>${sent ? msg(tr('Codes sent. Check your email and the buyer\'s email.'), false) : ''}${canceled ? msg(tr('Transfer canceled. The number stays yours.'), false) : ''}${err ? msg(h(err), true) : ''}${openCard}${numCard}${listCard}`, c.user));
 });
 route('POST', '/sell', async (c) => {
   if (!need(c)) return; sweepTransfers();
@@ -1591,13 +1594,14 @@ route('POST', '/sell', async (c) => {
   run('UPDATE transfers SET seller_code=?, buyer_code=? WHERE id=?', trCodeHash(id, scode), trCodeHash(id, bcode), id);
   const t = q1('SELECT * FROM transfers WHERE id=?', id);
   trLog(id, 'seller', 'transfer started', `number ${m.number} to ${email} phone ${phone}`);
-  const sellerOk = await sendMail(c.user.email, `Confirm selling Backfire Stars ${fmtNum(m.number)}`, `You started a transfer of your Backfire Stars number ${fmtNum(m.number)} (${carTitle(m)}) to ${email}.
+  const sellerOk = await sendMail(c.user.email, `Confirm the transfer of Backfire Stars ${fmtNum(m.number)}`, `You started a transfer of your Backfire Stars number ${fmtNum(m.number)} (${carTitle(m)}) to ${email}.
 
-To confirm the sale, open this link and type the code below:
+To confirm the transfer, open this link and type the code below:
 ${BASE}/transfer/s/${t.seller_tok}
 Code: ${scode}
 
-The link and the code work for ${TR_HOURS} hours. Nothing moves until you and the buyer both confirm. If you did not start this, ignore this email: the transfer expires by itself, and you can cancel it on the Sell page.
+The link and the code work for ${TR_HOURS} hours. Nothing moves until you and the buyer both confirm.
+Any money agreed between the two of you is between you; the club takes no fee for a transfer. If you did not start this, ignore this email: the transfer expires by itself, and you can cancel it on the transfer page.
 
 - Backfire Stars
 
@@ -1611,6 +1615,7 @@ ${BASE}/transfer/b/${t.buyer_tok}
 Code: ${bcode}
 
 The link and the code work for ${TR_HOURS} hours. If you do not have a Backfire Stars account yet, you can create one on the same page and the number goes into it.
+Any money agreed between the two of you is between you; the club takes no fee for a transfer.
 If you were not expecting this, ignore this email and nothing happens.
 
 - Backfire Stars
@@ -1631,16 +1636,17 @@ route('POST', '/sell/cancel/:id', async (c) => {
 route('GET', '/transfer/s/:tok', async (c) => {
   sweepTransfers();
   const t = q1('SELECT * FROM transfers WHERE seller_tok=?', c.p.tok);
-  if (!t) return html(c.res, trClosed('Link not found', `<p>${tr('This link is not valid. Open the link from the email, or start again from the Sell page.')}</p><p><a class="btn" href="/sell">${tr('Sell')}</a></p>`), 404);
+  if (!t) return html(c.res, trClosed('Link not found', `<p>${tr('This link is not valid. Open the link from the email, or start again from the transfer page.')}</p><p><a class="btn" href="/sell">${tr('Transfer')}</a></p>`), 404);
   const m = q1('SELECT * FROM members WHERE id=?', t.member_id) || {};
-  if (t.status === 'done') return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('was transferred to')}</span> <b>${h(t.buyer_email)}</b>.</p><p>${tr('It is no longer in your account. The car, the photos and the rating went with it.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/sell">${tr('Sell')}</a></p>`));
-  if (!trLive(t)) return html(c.res, trClosed(tr('This transfer is closed'), `<p>${trPill(t)}</p><p>${tr('This transfer can no longer be confirmed. Start a new one from the Sell page if you still want to sell this number.')}</p><p><a class="btn" href="/sell">${tr('Sell')}</a></p>`));
-  if (t.seller_ok_at) return html(c.res, trClosed(tr('You confirmed'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('to')}</span> <b>${h(t.buyer_email)}</b>. ${trPill(t)}</p><p>${tr('The number moves as soon as the buyer confirms with their own code. The codes work until')} ${h(trDate(t.expires))}.</p><p><a class="btn alt" href="/sell">${tr('Sell')}</a></p>`));
-  html(c.res, page(tr('Confirm the sale'), `<h1>${tr('Confirm selling')} <span class="num">${fmtNum(t.number)}</span></h1>
-<div class="card"><p>${tr('You are selling')} <b class="num">${fmtNum(t.number)}</b> (${h(carTitle(m))}) ${tr('to')} <b>${h(t.buyer_email)}</b>.</p>
+  if (t.status === 'done') return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('was transferred to')}</span> <b>${h(t.buyer_email)}</b>.</p><p>${tr('It is no longer in your account. The car, the photos and the rating went with it.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/sell">${tr('Transfer')}</a></p>`));
+  if (!trLive(t)) return html(c.res, trClosed(tr('This transfer is closed'), `<p>${trPill(t)}</p><p>${tr('This transfer can no longer be confirmed. Start a new one from the transfer page if you still want to transfer this number.')}</p><p><a class="btn" href="/sell">${tr('Transfer')}</a></p>`));
+  if (t.seller_ok_at) return html(c.res, trClosed(tr('You confirmed'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('to')}</span> <b>${h(t.buyer_email)}</b>. ${trPill(t)}</p><p>${tr('The number moves as soon as the buyer confirms with their own code. The codes work until')} ${h(trDate(t.expires))}.</p><p><a class="btn alt" href="/sell">${tr('Transfer')}</a></p>`));
+  html(c.res, page(tr('Confirm the transfer'), `<h1>${tr('Confirm the transfer of')} <span class="num">${fmtNum(t.number)}</span></h1>
+<div class="card"><p>${tr('You are transferring')} <b class="num">${fmtNum(t.number)}</b> (${h(carTitle(m))}) ${tr('to')} <b>${h(t.buyer_email)}</b>.</p>
 <p>${tr('Type the 6-digit code we sent to your email to confirm.')}</p>
-<form method="post" action="/transfer/s/${h(t.seller_tok)}"><label>${tr('Code from your email')}</label><input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code" style="letter-spacing:6px;font-size:22px;max-width:200px"><button>${tr('Confirm the sale')}</button></form>
-<p class="mut">${tr('Only confirm if you really want to sell this number. When the buyer confirms too, the number and its car move to their account and it cannot be undone.')}</p>
+<form method="post" action="/transfer/s/${h(t.seller_tok)}"><label>${tr('Code from your email')}</label><input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code" style="letter-spacing:6px;font-size:22px;max-width:200px"><button>${tr('Confirm the transfer')}</button></form>
+<p class="mut">${tr('Any money agreed between the two of you is between you; the club takes no fee for a transfer.')}</p>
+<p class="mut">${tr('Only confirm if you really want to transfer this number. When the buyer confirms too, the number and its car move to their account and it cannot be undone.')}</p>
 <p class="mut">${tr('The code works until')} ${h(trDate(t.expires))}.</p></div>`, c.user));
 });
 route('POST', '/transfer/s/:tok', async (c) => {
@@ -1671,6 +1677,7 @@ route('GET', '/transfer/b/:tok', async (c) => {
   if (!t.buyer_ok_at) return html(c.res, page(tr('Accept the transfer'), `<h1>${tr('Receive')} <span class="num">${fmtNum(t.number)}</span></h1>
 <div class="card"><p><b>${h(String(s.name || '').trim() || tr('A member'))}</b> ${tr('is transferring Backfire Stars number')} <b class="num">${fmtNum(t.number)}</b> (${h(carTitle(m))}) ${tr('to')} <b>${h(t.buyer_email)}</b>.</p>
 <p>${tr('The car details, the photos, the modifications and the rating come with it.')}</p>
+<p class="mut">${tr('Any money agreed between the two of you is between you; the club takes no fee for a transfer.')}</p>
 <p>${tr('Type the 6-digit code we sent to your email to accept.')}</p>
 <form method="post" action="/transfer/b/${h(t.buyer_tok)}"><label>${tr('Code from your email')}</label><input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code" style="letter-spacing:6px;font-size:22px;max-width:200px"><button>${tr('Accept the transfer')}</button></form>
 <p class="mut">${tr('If you were not expecting this, ignore the email and nothing happens.')} ${tr('The code works until')} ${h(trDate(t.expires))}.</p></div>`, c.user));
