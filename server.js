@@ -1564,6 +1564,69 @@ route('POST', '/transfer/b/:tok/create', async (c) => {
   const out = trTryComplete(q1('SELECT * FROM transfers WHERE id=?', t.id));
   redirect(c.res, '/transfer/b/' + encodeURIComponent(c.p.tok) + (out === 'done' ? '' : '?stop=' + encodeURIComponent(out || 'x')), setSession(uid));
 });
+// ---------- admin: seeded cars (internal flag is_seed, never shown to visitors) ----------
+for (const sql of ['ALTER TABLE members ADD COLUMN is_seed INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN is_seed INTEGER DEFAULT 0']) { try { db.exec(sql); } catch { /* column exists */ } }
+const seedList = () => q(`SELECT m.id, m.number, m.make, m.model, m.year, m.city, m.country, m.token, u.name, u.verified, r.overall FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN ratings r ON r.member_id=m.id WHERE m.is_seed=1 ORDER BY m.id DESC`);
+function seedDelete(memberId) {
+  const m = q1('SELECT id,user_id FROM members WHERE id=? AND is_seed=1', memberId); if (!m) return false;
+  for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id);
+  run('DELETE FROM members WHERE id=? AND is_seed=1', m.id); run('DELETE FROM users WHERE id=? AND is_seed=1', m.user_id); return true;
+}
+const seedPage = (c, note = '', bad = false) => {
+  const rows = seedList();
+  const stars = [5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map(s => `<option value="${s}"${s === 4 ? ' selected' : ''}>${s} ★</option>`).join('');
+  html(c.res, page('Seed cars', `<h1>Seed cars</h1><p><a href="/admin">Back to admin</a></p>${msg(note, bad)}
+<form method="post" action="/admin/seed" class="card" id="sdf"><h2>Add a car</h2>
+<label>Number</label><input name="number" type="number" min="1" max="${MAX_CARS}" required>
+<label>Owner name</label><input name="owner" required maxlength="80">
+<label>City</label><input name="city" maxlength="80">
+<label>Country</label>${countrySelect('')}
+<label>Car (make, model and optional year, e.g. BMW M3 2018)</label><input name="car" required maxlength="80">
+<label>Photo</label><input type="file" id="sdp" accept="image/*" required><input type="hidden" name="photo" id="sdh"><img id="sdv" style="display:none;max-width:240px;margin-top:8px;border-radius:8px">
+<label>Rating</label><select name="stars">${stars}</select>
+<label style="display:flex;gap:8px;color:var(--tx)"><input type="checkbox" name="verified" value="1" style="width:auto;margin-top:6px"> <span>Verified</span></label>
+<button>Add</button></form>${PHOTO_JS}<script>pick(document.getElementById('sdp'),'sdh','sdv',1400);document.getElementById('sdf').addEventListener('submit',function(e){if(!document.getElementById('sdh').value){e.preventDefault();alert('Wait for the photo to load, then press Add again')}})</script>
+<div class="card"><h2>Seeded cars (${rows.length})</h2>${rows.length ? `<table><tr><th>No.</th><th>Owner</th><th>Car</th><th>Where</th><th>Stars</th><th>Verified</th><th></th></tr>${rows.map(r => `<tr><td><a href="/v/${h(r.token)}">${fmtNum(r.number)}</a></td><td>${h(r.name)}</td><td>${h(carTitle(r))}</td><td>${h([r.city, r.country].filter(Boolean).join(', '))}</td><td>${starsOf(r.overall)}</td><td>${r.verified ? 'yes' : 'no'}</td><td><form method="post" action="/admin/seed/delete/${r.id}" style="margin:0"><button class="alt">Delete</button></form></td></tr>`).join('')}</table>
+<form method="post" action="/admin/seed/delete-all" onsubmit="return confirm('Delete ALL seeded cars?')" style="margin-top:12px"><button class="alt">Delete all seeded</button></form>` : '<p class="mut">No seeded cars yet.</p>'}</div>`, c.user));
+};
+route('GET', '/admin/seed', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
+  seedPage(c, c.url.searchParams.get('ok') || '', false);
+});
+route('POST', '/admin/seed', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
+  const f = await form(c.req); const n = parseInt(f.number, 10), owner = String(f.owner || '').trim().slice(0, 80), car = String(f.car || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  const fail = t => seedPage(c, t, true);
+  if (!(n >= 1 && n <= MAX_CARS)) return fail('Number must be between 1 and ' + MAX_CARS + '.');
+  sweepHolds(); if (numState(n) !== 'free') return fail('Number ' + fmtNum(n) + ' is not free.');
+  if (!owner || !car) return fail('Owner and car are required.');
+  if (f.country && !COUNTRIES.includes(f.country)) return fail('Choose a country from the list.');
+  const mt = /^data:image\/jpeg;base64,(.+)$/.exec(f.photo || ''); if (!mt) return fail('Add a photo (JPEG).');
+  const buf = Buffer.from(mt[1], 'base64'); if (buf.length > 1.5e6 || buf[0] !== 0xff || buf[1] !== 0xd8) return fail('Photo is not a valid JPEG or is too large.');
+  const hash = crypto.createHash('sha256').update(buf).digest('hex'); if (q1('SELECT 1 FROM photos WHERE hash=?', hash)) return fail('This exact photo is already on the site.');
+  const st = Math.max(0.5, Math.min(5, Math.round((+f.stars || 4) * 2) / 2)); const yr = /\b(19[5-9]\d|20[0-4]\d)\s*$/.exec(car); const rest = (yr ? car.slice(0, yr.index) : car).trim().split(' ');
+  const make = rest.shift() || '', model = rest.join(' ');
+  const now = new Date().toISOString(); const tok = () => crypto.randomBytes(12).toString('base64url'); const uid0 = crypto.randomBytes(6).toString('hex');
+  try {
+    run('DELETE FROM members WHERE number=? AND status=?', n, 'reserved');
+    const u = run('INSERT INTO users(email,pass,name,phone,consent_at,country,verified,verify_status,is_seed) VALUES(?,?,?,?,?,?,?,?,1)', `seed-${uid0}@seed.invalid`, 'x:' + crypto.randomBytes(16).toString('hex'), owner, '', now, f.country || null, f.verified ? 1 : 0, f.verified ? 'verified' : null);
+    const uid = Number(u.lastInsertRowid);
+    const m = run(`INSERT INTO members(user_id,number,price,status,token,paid_at,pay_method,make,model,year,city,country,show_name,expires_at,is_seed) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`, uid, n, 0, 'active', tok(), now, 'seed', make, model, yr ? +yr[1] : null, (f.city || '').trim().slice(0, 80) || null, f.country || null, owner.split(' ')[0], addYear(now));
+    const mid = Number(m.lastInsertRowid); run('UPDATE users SET cur_member=? WHERE id=?', mid, uid);
+    run('INSERT INTO photos(member_id,mod_id,mime,data,hash) VALUES(?,NULL,?,?,?)', mid, 'image/jpeg', buf, hash);
+    run('INSERT INTO ratings(member_id,overall,summary,source,at) VALUES(?,?,?,?,?)', mid, Math.round(st * 200), '', 'ai', now);
+  } catch (e) { console.error('seed add error:', e.message); return fail('Could not add the car: ' + e.message); }
+  redirect(c.res, '/admin/seed?ok=' + encodeURIComponent('Added ' + fmtNum(n) + '.'));
+});
+route('POST', '/admin/seed/delete/:id', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
+  seedDelete(+c.p.id); redirect(c.res, '/admin/seed?ok=' + encodeURIComponent('Deleted.'));
+});
+route('POST', '/admin/seed/delete-all', async (c) => {
+  if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
+  let k = 0; for (const r of q('SELECT id FROM members WHERE is_seed=1')) if (seedDelete(r.id)) k++;
+  redirect(c.res, '/admin/seed?ok=' + encodeURIComponent('Deleted ' + k + ' seeded cars.'));
+});
 route('GET', '/admin/transfers', async (c) => {
   if (!isAdmin(c.user)) return html(c.res, page('Admin', '<h1>Not allowed</h1>', c.user), 403);
   const rows = q('SELECT t.*, (SELECT email FROM users WHERE id=t.seller_uid) semail FROM transfers t ORDER BY t.id DESC LIMIT 60');
@@ -1626,7 +1689,7 @@ route('GET', '/admin', async (c) => {
   if (!isAdmin(c.user)) return html(c.res, page('Admin', '<h1>Not allowed</h1>', c.user), 403);
   const ms = q(`SELECT m.*, u.email, u.phone, u.name, u.country ucountry, u.verified uver, u.verify_status uvs, (u.verify_photo IS NOT NULL) hasvp, (SELECT 1 FROM orders o WHERE o.member_id=m.id AND o.status='pending' AND o.kind='renewal' LIMIT 1) pr, (SELECT count(*) FROM members m3 WHERE m3.user_id=m.user_id) nn, r.overall FROM members m JOIN users u ON u.id=m.user_id LEFT JOIN ratings r ON r.member_id=m.id ORDER BY m.id DESC`);
   const rep = q('SELECT * FROM reports ORDER BY id DESC LIMIT 100'); const rev = q1(`SELECT coalesce(sum(amount),0) s FROM orders WHERE status='paid'`).s;
-  html(c.res, page('Admin', `<h1>Admin</h1><p><a class="btn" href="/admin/orders">Orders</a> <a class="btn" href="/admin/discounts">Discounts</a> <a class="btn" href="/admin/print">Print queue</a> <a class="btn alt" href="/admin/webhooks">Payment log</a> <a class="btn alt" href="/admin/transfers">Transfers</a> <a class="btn alt" href="/admin/analytics">Visitors</a> <a class="btn alt" href="/numbers/all">All numbers</a> <a class="btn alt" href="/admin">Customers / members (this page)</a></p>${msg(c.url.searchParams.get('perr') || c.url.searchParams.get('cerr'), true)}${c.url.searchParams.get('rl') ? `<div class="card"><b>Password reset link (valid 24 hours, shown once). Send it to the member yourself:</b><br><input readonly onclick="this.select()" value="${h(BASE + '/reset/' + c.url.searchParams.get('rl'))}"></div>` : ''}<div class="grid"><div class="card"><h2>${ms.length}</h2>members</div><div class="card"><h2>${ms.filter(m => m.status === 'active').length}</h2>active</div><div class="card"><h2>US$${rev}</h2>confirmed revenue</div><div class="card"><h2>${rep.length}</h2>reports</div></div>
+  html(c.res, page('Admin', `<h1>Admin</h1><p><a class="btn" href="/admin/orders">Orders</a> <a class="btn" href="/admin/discounts">Discounts</a> <a class="btn" href="/admin/print">Print queue</a> <a class="btn alt" href="/admin/webhooks">Payment log</a> <a class="btn alt" href="/admin/transfers">Transfers</a> <a class="btn alt" href="/admin/seed">Seed cars</a> <a class="btn alt" href="/admin/analytics">Visitors</a> <a class="btn alt" href="/numbers/all">All numbers</a> <a class="btn alt" href="/admin">Customers / members (this page)</a></p>${msg(c.url.searchParams.get('perr') || c.url.searchParams.get('cerr'), true)}${c.url.searchParams.get('rl') ? `<div class="card"><b>Password reset link (valid 24 hours, shown once). Send it to the member yourself:</b><br><input readonly onclick="this.select()" value="${h(BASE + '/reset/' + c.url.searchParams.get('rl'))}"></div>` : ''}<div class="grid"><div class="card"><h2>${ms.length}</h2>members</div><div class="card"><h2>${ms.filter(m => m.status === 'active').length}</h2>active</div><div class="card"><h2>US$${rev}</h2>confirmed revenue</div><div class="card"><h2>${rep.length}</h2>reports</div></div>
 <p class="notice">Review queue: ${queue().length} waiting. AI judge: ${ratingSource() === 'basic' ? 'batch review (no live key)' : ratingSource()}. Kashier: ${process.env.KASHIER_MERCHANT_ID ? 'credentials set (' + (process.env.KASHIER_MODE || 'test') + ')' : 'not configured'}.</p>
 <div class="card"><h2>Customers / members</h2><form method="get" action="/admin/customer" style="display:flex;gap:6px;align-items:center;margin:0 0 10px"><input name="n" type="number" min="1" placeholder="Sticker number, e.g. 123" style="width:200px;margin:0"><button class="alt">Open customer page</button></form><table><tr><th>No.</th><th>Member</th><th>Car</th><th>Status</th><th>Score</th><th></th></tr>${ms.map(m => `<tr><td class="num">${fmtNum(m.number)}<br>US$${m.price}</td><td><img src="/admin/avatar/${m.user_id}" onerror="this.style.display='none'" style="width:44px;height:44px;object-fit:cover;border-radius:50%;float:left;margin-right:8px">${h(m.name)}${m.nn > 1 ? ' <span class="pill">account #' + m.user_id + ': ' + m.nn + ' numbers</span>' : ''}${/\.invalid$/i.test(m.email || '') ? ' <span class="pill bad">TEST ACCOUNT</span>' : ''}<br>${h(m.email)}<br>${h(m.phone)}${m.ucountry ? '<br>' + h(m.ucountry) : ''}${m.hasvp ? `<br><a href="/admin/verifyphoto/${m.user_id}" target="_blank"><img src="/admin/verifyphoto/${m.user_id}" style="width:90px;height:60px;object-fit:cover;border-radius:6px;margin-top:6px"></a>` : ''}</td><td>${h(carTitle(m))}<br>${h(m.city || '')}</td><td>${h(m.status)}${m.suspended_until ? ' <span class="pill bad">suspended until ' + h(m.suspended_until.slice(0, 10)) + '</span>' : m.hidden ? ' (hidden)' : ''}${m.expires_at ? '<br>' + (isExpired(m) ? '<span class="pill bad">expired</span> ' : 'until ') + h(m.expires_at.slice(0, 10)) : ''}<br>${m.uver ? '<span class="pill ok">verified</span>' : '<span class="pill">' + h(m.uvs || 'not verified') + '</span>'}${m.fulfil ? '<br>' + h(m.fulfil) : ''}</td><td>${m.overall != null ? sc(m.overall) : ''}</td><td><a href="/admin/customer/${m.id}">Customer page</a><br>
 ${m.hasvp && !m.uver ? `<form method="post" action="/admin/verify/${m.user_id}" style="display:flex;gap:4px"><input type="hidden" name="action" value="approve"><button>Verify</button></form><form method="post" action="/admin/verify/${m.user_id}"><input type="hidden" name="action" value="reject"><button class="alt">Reject photo</button></form>` : ''}${m.uver ? `<form method="post" action="/admin/verify/${m.user_id}"><input type="hidden" name="action" value="revoke"><button class="alt">Remove verified</button></form>` : ''}${m.status !== 'active' || m.pr ? `<form method="post" action="/admin/paid/${m.id}"><input name="ref" placeholder="payment ref" style="margin:0 0 4px"><button>${m.status === 'active' ? 'Confirm renewal paid' : 'Mark as paid'}</button></form>` : ''}<form method="post" action="/admin/rate/${m.id}"><button class="alt">Re-rate</button></form><form method="post" action="/admin/reset/${m.user_id}"><button class="alt">Reset link</button></form><form method="post" action="/admin/hide/${m.id}"><button class="alt">${m.hidden ? 'Unhide' : 'Hide'}</button></form>${m.suspended_until ? `<form method="post" action="/admin/unsuspend/${m.id}"><button class="alt">End suspension</button></form>` : `<form method="post" action="/admin/suspend/${m.id}" style="display:flex;gap:4px"><select name="days" style="margin:0"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option></select><button class="alt">Suspend</button></form>`}<form method="post" action="/admin/delete/${m.id}" onsubmit="return confirm('Delete this number for good? Its photos, car, orders and score are removed. The account is removed only if it has no other number. This cannot be undone.')"><input type="hidden" name="confirm" value="DELETE"><button class="alt" style="border-color:#e5484d;color:#ff8a8d">Delete account</button></form></td></tr>`).join('')}</table></div>
