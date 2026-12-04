@@ -1,6 +1,7 @@
 {
  "ar": {
-  "Number (1 - 250,000)": "الرقم (من 1 إلى 250,000)",
+  "Number (1 - 250,000 worldwide)": "الرقم (من 1 إلى 250,000 على مستوى العالم)",
+  "Browse all numbers 1 - 250,000 worldwide": "تصفح كل الأرقام من 1 إلى 250,000 على مستوى العالم",
   "Special": "خاص",
   "Taken": "محجوز",
   "Available": "متاح",
@@ -350,7 +351,8 @@
   "Continue to payment": "متابعة إلى الدفع"
  },
  "fr": {
-  "Number (1 - 250,000)": "Numéro (de 1 à 250 000)",
+  "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
+  "Browse all numbers 1 - 250,000 worldwide": "Parcourir tous les numéros de 1 à 250 000 dans le monde",
   "Special": "Spécial",
   "Taken": "Pris",
   "Available": "Disponible",
