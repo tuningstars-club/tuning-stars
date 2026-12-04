@@ -72,7 +72,9 @@ try { db.exec('ALTER TABLE discounts ADD COLUMN groups TEXT'); } catch (e) { /* 
 if (!db.prepare("SELECT 1 FROM settings WHERE key='score_v2'").get()) { // one time: old 0-100 reviews go back to the queue, scores are recomputed on the 0-1000 scale
   db.exec("UPDATE ratings SET source='basic' WHERE source<>'basic'"); db.exec(`UPDATE members SET review_req='${new Date().toISOString()}' WHERE status='active'`); db.exec("INSERT INTO settings(key,value) VALUES('score_v2','1')");
 }
-for (const sql of ['ALTER TABLE users ADD COLUMN verify_photo BLOB', 'ALTER TABLE users ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN verify_status TEXT', 'ALTER TABLE members ADD COLUMN expires_at TEXT', 'ALTER TABLE members ADD COLUMN ship_addr TEXT', 'ALTER TABLE members ADD COLUMN ship_city TEXT', 'ALTER TABLE members ADD COLUMN ship_zip TEXT', 'ALTER TABLE members ADD COLUMN fulfil TEXT', 'ALTER TABLE members ADD COLUMN track TEXT', 'ALTER TABLE orders ADD COLUMN kind TEXT', 'ALTER TABLE orders ADD COLUMN session_id TEXT']) { try { db.exec(sql); } catch (e) { /* exists */ } }
+for (const sql of ['ALTER TABLE users ADD COLUMN verify_photo BLOB', 'ALTER TABLE users ADD COLUMN verified INTEGER DEFAULT 0', 'ALTER TABLE users ADD COLUMN verify_status TEXT', 'ALTER TABLE members ADD COLUMN expires_at TEXT', 'ALTER TABLE members ADD COLUMN ship_addr TEXT', 'ALTER TABLE members ADD COLUMN ship_city TEXT', 'ALTER TABLE members ADD COLUMN ship_zip TEXT', 'ALTER TABLE members ADD COLUMN fulfil TEXT', 'ALTER TABLE members ADD COLUMN track TEXT', 'ALTER TABLE orders ADD COLUMN kind TEXT', 'ALTER TABLE orders ADD COLUMN session_id TEXT',
+  'ALTER TABLE members ADD COLUMN released_at TEXT',
+  'ALTER TABLE members ADD COLUMN released_number INTEGER']) { try { db.exec(sql); } catch (e) { /* exists */ } }
 const getSet = (k, d) => { const r = q1('SELECT value FROM settings WHERE key=?', k); return r && Number.isFinite(+r.value) ? +r.value : d; };
 
 // ---- Multi-number accounts: drop the one-member-per-user limit (safe table rebuild, existing ids and numbers keep working) ----
@@ -102,7 +104,7 @@ for (const sql of ['ALTER TABLE members ADD COLUMN cover_photo INTEGER', 'ALTER 
 }
 const carsOf = uid => q('SELECT * FROM members WHERE user_id=? ORDER BY id', uid);
 const maxNumbers = () => getSet('max_numbers', 5);
-function curM(u) { if (!u) return null; const all = carsOf(u.id); if (!all.length) return null; return all.find(x => x.id === u.cur_member) || all.find(x => x.status === 'active') || all[0]; }
+function curM(u) { if (!u) return null; const all = carsOf(u.id).filter(x => x.status !== 'released'); if (!all.length) return null; return all.find(x => x.id === u.cur_member) || all.find(x => x.status === 'active') || all[0]; }
 const renewalPrice = () => getSet('renewal_price', 12);
 const tier2Price = () => getSet('tier2_price', 25);
 const stdPrice = () => getSet('standard_price', 12);
@@ -162,6 +164,11 @@ const T = {
   'signup_photos_err': { ar: 'الصور الثلاث مطلوبة (صورتك، سيارتك، وأنت بجانب سيارتك). اخترها من جديد.', fr: 'Les trois photos sont nécessaires (vous, votre voiture, vous à côté de votre voiture). Choisissez-les à nouveau.' },
   'GENUINE': { ar: 'أصلي', fr: 'AUTHENTIQUE' }, 'EXPIRED': { ar: 'منتهي', fr: 'EXPIRÉ' }, 'VERIFIED': { ar: 'موثّق', fr: 'VÉRIFIÉ' },
   'Verified Backfire Stars member since': { ar: 'عضو باكفاير ستارز منذ', fr: 'Membre Backfire Stars depuis' }, 'number.': { ar: 'رقم.', fr: 'numéro.' },
+  'released_note': { ar: 'انتهت عضوية هذا الملصق في %D ولم تُجدَّد خلال فترة السماح، فلم يبقَ الرقم محجوزاً وأصبح متاحاً لغيره.', fr: 'L\'adhésion liée à cet autocollant a expiré le %D et n\'a pas été renouvelée dans le délai de grâce : le numéro n\'est plus réservé et redevient disponible.' },
+  'ENDED': { ar: 'منتهي', fr: 'TERMINÉ' },
+  'This number is available again.': { ar: 'الرقم ده بقى متاح تاني.', fr: 'Ce numéro est de nouveau disponible.' },
+  'See available numbers': { ar: 'شوف الأرقام المتاحة', fr: 'Voir les numéros disponibles' },
+  'released_own_note': { ar: 'الرقم %N اتفكّ يوم %D لأن العضوية ما اتجدّدتش خلال فترة السماح. صورك وتعديلاتك وتقييمك محفوظين، لكن الرقم مش بتاعك خلاص.', fr: 'Le numéro %N a été libéré le %D : l\'adhésion n\'a pas été renouvelée dans le délai de grâce. Vos photos, modifications et note sont conservées, mais le numéro ne vous appartient plus.' },
   'expired_note': { ar: 'انتهت عضوية هذا الملصق في %D ولم تُجدَّد بعد. هذا الملصق لم يعد عضواً نشطاً.', fr: 'L\'adhésion liée à cet autocollant a expiré le %D et n\'est pas renouvelée. Ce n\'est plus un membre actif.' },
   'Owner:': { ar: 'المالك:', fr: 'Propriétaire :' }, 'Rating': { ar: 'التقييم', fr: 'Note' }, 'Rank': { ar: 'الترتيب', fr: 'Rang' }, 'Modifications': { ar: 'التعديلات', fr: 'Modifications' }, 'None listed.': { ar: 'لا توجد.', fr: 'Aucune.' },
   'Report a fake': { ar: 'أبلغ عن ملصق مزوّر', fr: 'Signaler un faux' }, 'Does this sticker look wrong or was it sold to you by someone else?': { ar: 'هل يبدو هذا الملصق غريباً أو بيع لك من شخص آخر؟', fr: 'Cet autocollant vous semble-t-il bizarre ou vous a-t-il été vendu par quelqu\'un d\'autre ?' },
@@ -205,6 +212,11 @@ const EN = {
   verify_label: 'Photo of you next to your car (to check you are the owner. Fully private: only the club admin sees it. We do not ask for a driving licence, do not send one)',
   consent_pre: 'I agree that my full name, profile photo, car photos, car details, city/country, modification photos and sticker number are shown publicly. My phone and email stay private unless I choose to show them, and my verification photo is never shown. I have read the',
   photos_needed: 'Please add all three photos and wait a second for them to load.', signup_err: 'Check all fields: choose your country, give a phone number with country code, and a password of 8+ characters.', signup_photos_err: 'All three photos are needed (you, your car, you next to your car). Please choose them again.',
+  released_note: 'The membership behind this sticker expired on %D and was not renewed within the grace period, so the number is no longer held and is available again.',
+  ENDED: 'ENDED',
+  'This number is available again.': 'This number is available again.',
+  'See available numbers': 'See available numbers',
+  released_own_note: 'Number %N was released on %D because the membership was not renewed within the grace period. Your photos, modifications and rating are kept, but the number is no longer yours.',
   expired_note: 'The membership behind this sticker expired on %D and has not been renewed. This is no longer an active member.',
   not_verified_note: 'This code does not match any genuine Backfire Stars sticker. If you were sold this sticker, be careful: it may be a copy.', reserved_note: 'This number is reserved but not yet activated. If you were sold this sticker, be careful: it may be a copy.',
   verify_intro: 'Best way: scan the QR code on the sticker with your phone camera. It must open a page on this website saying GENUINE, with the owner\'s name and photo.', lookup_note: 'Number lookup only shows it exists. To confirm a physical sticker is genuine, scan its QR code.',
@@ -240,7 +252,25 @@ function numState(n) {
   if (m.hold_until && m.hold_until > new Date().toISOString()) return 'held';
   return 'free'; // expired hold
 }
-function sweepHolds() { run(`DELETE FROM members WHERE status='reserved' AND hold_until < ?`, new Date().toISOString()); }
+const GRACE_DAYS = Math.max(0, Number(process.env.GRACE_DAYS || 30));
+// A membership that expired and was not renewed inside the grace period stops holding its number.
+// The row is kept (status='released', number moved to released_number); nothing is deleted.
+function sweepExpired() {
+  const cut = new Date(Date.now() - GRACE_DAYS * 864e5).toISOString();
+  const rows = q(`SELECT id, number, user_id, expires_at FROM members WHERE status='active' AND expires_at IS NOT NULL AND expires_at < ?`, cut);
+  const now = new Date().toISOString();
+  for (const m of rows) {
+    run(`UPDATE members SET status='released', released_at=?, released_number=number, number=NULL WHERE id=?`, now, m.id);
+    const u = q1('SELECT * FROM users WHERE id=?', m.user_id);
+    if (u) {
+      const left = q1(`SELECT id FROM members WHERE user_id=? AND status IN ('active','reserved') ORDER BY id LIMIT 1`, u.id);
+      if (!left) run('UPDATE users SET cur_member=NULL WHERE id=?', u.id);
+    }
+    console.log('released number', m.number, 'member', m.id);
+  }
+  return rows.length;
+}
+function sweepHolds() { run(`DELETE FROM members WHERE status='reserved' AND hold_until < ?`, new Date().toISOString()); try { sweepExpired(); } catch (e) { console.error('expiry sweep failed', e.message); } }
 
 // ---------- helpers ----------
 const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -473,6 +503,7 @@ setInterval(async () => { try {
   const todo = q(`SELECT m.id FROM members m LEFT JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND ((m.review_req IS NOT NULL AND (r.at IS NULL OR m.review_req > r.at))${ai ? " OR r.source='basic'" : ''}) ORDER BY coalesce(m.review_req, r.at) LIMIT 3`);
   for (const x of todo) await rateMember(x.id, true);
 } catch (e) { console.error('auto-rate failed', e.message); } }, 60e3).unref?.();
+setInterval(() => { try { sweepExpired(); } catch (e) { console.error('expiry sweep failed', e.message); } }, 15 * 60e3).unref?.();
 setInterval(() => { try { const n = new Date().toISOString(); run('UPDATE members SET hidden=0, suspended_until=NULL WHERE suspended_until IS NOT NULL AND suspended_until<?', n); run('UPDATE users SET suspended_until=NULL WHERE suspended_until IS NOT NULL AND suspended_until<?', n); } catch (e) { /* ignore */ } }, 60e3).unref?.();
 const srcLabel = s => s === 'review' ? '<span class="pill ok">Scored by Backfire Stars AI review</span>' : s === 'basic' ? '<span class="pill">Basic score (profile completeness, not AI)</span>' : '<span class="pill ok">AI-judged</span>';
 
@@ -727,7 +758,7 @@ route('GET', '/join', async (c) => {
   if (!c.user) return redirect(c.res, '/signup?why=join&next=' + encodeURIComponent(c.req.url));
   sweepHolds();
   const n = parseInt(c.url.searchParams.get('number'), 10);
-  if (carsOf(c.user.id).filter(x => x.status !== 'reserved').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
+  if (carsOf(c.user.id).filter(x => x.status === 'active').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
   if (!(n >= 1 && n <= MAX_CARS)) return redirect(c.res, '/numbers');
   const t = tierOf(n);
   if (numState(n) !== 'free') return html(c.res, page('Taken', `<h1>${fmtNum(n)} is not available</h1><p><a class="btn" href="/numbers">Choose another number</a></p>`, c.user));
@@ -739,7 +770,7 @@ route('POST', '/join', async (c) => {
   if (!need(c)) return; sweepHolds();
   const f = await form(c.req); const n = parseInt(f.number, 10);
   for (const x of q(`SELECT id FROM members WHERE user_id=? AND status='reserved'`, c.user.id)) { run('DELETE FROM orders WHERE member_id=?', x.id); run('DELETE FROM members WHERE id=?', x.id); }
-  if (carsOf(c.user.id).filter(x => x.status !== 'reserved').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
+  if (carsOf(c.user.id).filter(x => x.status === 'active').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
   if (!(n >= 1 && n <= MAX_CARS) || numState(n) !== 'free') return redirect(c.res, '/numbers?n=' + n);
   const t = tierOf(n); const hold = new Date(Date.now() + HOLD_MIN * 60e3).toISOString(); const of = joinOffer(t.price, f.code, groupOf(n)); let newId = 0;
   try {
@@ -778,7 +809,11 @@ route('POST', '/me/release', async (c) => {
 route('GET', '/me', async (c) => {
   if (!need(c)) return;
   let m = curM(c.user);
-  if (!m) return redirect(c.res, '/numbers');
+  if (!m) {
+    const rel = q1(`SELECT * FROM members WHERE user_id=? AND status='released' ORDER BY released_at DESC LIMIT 1`, c.user.id);
+    if (rel) return html(c.res, page('Membership ended', `<h1><span class="pill bad">${tr('ENDED')}</span></h1><div class="card"><p>${t2('released_own_note', { N: fmtNum(rel.released_number || 0), D: h(String(rel.released_at || rel.expires_at || '').slice(0, 10)) })}</p><p><a class="btn" href="/numbers">${tr('See available numbers')}</a></p></div>`, c.user));
+    return redirect(c.res, '/numbers');
+  }
   sweepHolds(); if (m.status === 'reserved' && m.hold_until < new Date().toISOString()) return redirect(c.res, '/me');
   if (c.url.searchParams.get('paid') === 'check') { // back from the payment page: confirm with Kashier instead of trusting the redirect
     try { const po = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' AND session_id IS NOT NULL ORDER BY id DESC LIMIT 1`, m.id); if (po) { const r = await confirmKashierOrder(po); if (!/^(not pending|status )/.test(r)) console.log('kashier return check:', r); } } catch (e) { console.error('kashier return check error:', e.message); }
@@ -837,7 +872,7 @@ cv.toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectU
   ] : [];
   const nsDone = nsRows.filter(r => r[0] === 1).length;
   const nextSteps = nsRows.length ? `<div class="card" id="steps"><h2>${tr('Your next steps')}</h2><p class="mut"><span>Steps done</span>: <b>${nsDone} / ${nsRows.length}</b></p><ol style="padding-inline-start:22px;line-height:1.5">${nsRows.map(r => `<li style="margin:8px 0">${r[0] === 1 ? '<span class="pill ok">' + tr('Done') + '</span> ' : r[0] === 2 ? '<span class="pill">' + tr('Waiting for review') + '</span> ' : ''}<b>${tr(r[1])}</b><br><span class="mut">${r[2]}</span>${r[3] ? ` <a href="${r[3]}">${tr('Open')}</a>` : ''}</li>`).join('')}</ol></div>` : '';
-  const carsAll = carsOf(c.user.id).filter(x => x.status !== 'reserved'); const pendM = carsOf(c.user.id).find(x => x.status === 'reserved'); const minsLeft = pendM ? Math.max(1, Math.ceil((Date.parse(pendM.hold_until) - Date.now()) / 60e3)) : 0;
+  const carsAll = carsOf(c.user.id).filter(x => x.status === 'active'); const pendM = carsOf(c.user.id).find(x => x.status === 'reserved'); const minsLeft = pendM ? Math.max(1, Math.ceil((Date.parse(pendM.hold_until) - Date.now()) / 60e3)) : 0;
   const pendBar = pendM ? `<div class="card"><h2>Payment not finished</h2><p>${holdSentence(pendM.number, minsLeft)}</p>${kashierCfg() ? `<form method="post" action="/pay/kashier" style="display:inline"><button>Continue to payment</button></form> ` : ''}<form method="post" action="/me/release" style="display:inline"><button class="alt">Release this number now</button></form></div>` : '';
   const carsBar = (carsAll.length ? `<div class="card"><h2>My cars</h2><div style="display:flex;gap:8px;flex-wrap:wrap">${carsAll.map(x => `<a class="btn ${x.id === m.id ? '' : 'alt'}" href="/me/switch/${x.id}">${fmtNum(x.number)}${x.make ? ' ' + h(x.make) : ''}</a>`).join('')}${carsAll.length < maxNumbers() && !pendM ? '<a class="btn alt" href="/numbers">+ Add another car (new number)</a>' : ''}</div></div>` : '') + pendBar;
   html(c.res, page('My car', `<h1>My car ${c2 ? '' : ''}</h1>${carsBar}${starsBanner}${c2}${nextSteps}<div class="grid"><div>${await stickerHtml(m)}<p class="mut">Your sticker. <a href="/v/${m.token}">Public page</a> | <a href="/print-guide">How to print your sticker</a></p>${m.status === 'active' ? dlCard : ''}</div><div class="card"><h2>Membership</h2>${payBox}<p class="notice">${t2('ship_own_me')}</p></div></div>
@@ -953,8 +988,13 @@ function contactCard(m) {
   return L.length ? `<div class="card"><h2>Owner contact</h2><p>${L.join('<br>')}</p><p class="mut" style="font-size:12px">Shown because the owner chose to make it public.</p></div>` : '';
 }
 route('GET', '/v/:token', async (c) => {
+  sweepExpired();
   const m = q1('SELECT * FROM members WHERE token=?', c.p.token);
   if (!m || m.status !== 'active' || m.hidden) {
+    if (m && m.status === 'released') {
+      const D = h(String(m.released_at || m.expires_at || '').slice(0, 10));
+      return html(c.res, page('Membership ended', `<h1><span class="pill bad">${tr('ENDED')}</span> <span class="num">${fmtNum(m.released_number || 0)}</span></h1><div class="card"><p>${t2('released_note', { D })}</p><p><b>${tr('This number is available again.')}</b></p><p><a class="btn" href="/numbers">${tr('See available numbers')}</a></p></div>`, c.user), 404);
+    }
     const note = m && !m.hidden ? t2('reserved_note') : t2('not_verified_note');
     return html(c.res, page('Not verified', `<h1><span class="pill bad">${tr('NOT VERIFIED')}</span></h1><p>${note}</p>`, c.user), 404);
   }
@@ -977,8 +1017,16 @@ route('POST', '/report', async (c) => {
   html(c.res, page('Report sent', '<h1>Report received</h1><p>Thank you. The club will look into it.</p><p><a href="/">Home</a></p>', c.user));
 });
 route('GET', '/verify', async (c) => {
+  sweepExpired();
   const n = parseInt(c.url.searchParams.get('n'), 10); let r = '';
-  if (c.url.searchParams.has('n')) { const m = n ? q1('SELECT * FROM members WHERE number=?', n) : null; r = m && m.status === 'active' && !m.hidden && !isExpired(m) ? `<div class="card"><span class="pill ok">${tr('REGISTERED')}</span> <span class="num">${fmtNum(m.number)}</span> ${h(carTitle(m))}<br><span class="mut">${t2('lookup_note')}</span></div>` : `<div class="card"><span class="pill bad">${tr('NOT REGISTERED')}</span> ${tr('No active member has this number.')}</div>`; }
+  if (c.url.searchParams.has('n')) {
+    const m = n ? q1('SELECT * FROM members WHERE number=?', n) : null;
+    const rl = (!m && n) ? q1('SELECT * FROM members WHERE released_number=? ORDER BY released_at DESC LIMIT 1', n) : null;
+    r = m && m.status === 'active' && !m.hidden && !isExpired(m) ? `<div class="card"><span class="pill ok">${tr('REGISTERED')}</span> <span class="num">${fmtNum(m.number)}</span> ${h(carTitle(m))}<br><span class="mut">${t2('lookup_note')}</span></div>`
+      : m && m.status === 'active' && !m.hidden ? `<div class="card"><span class="pill bad">${tr('EXPIRED')}</span> <span class="num">${fmtNum(m.number)}</span> ${h(carTitle(m))}<br><span class="mut">${t2('expired_note', { D: h(String(m.expires_at || '').slice(0, 10)) })}</span></div>`
+      : rl ? `<div class="card"><span class="pill bad">${tr('ENDED')}</span> <span class="num">${fmtNum(rl.released_number || 0)}</span><br><span class="mut">${t2('released_note', { D: h(String(rl.released_at || rl.expires_at || '').slice(0, 10)) })}</span><br><b>${tr('This number is available again.')}</b></div>`
+      : `<div class="card"><span class="pill bad">${tr('NOT REGISTERED')}</span> ${tr('No active member has this number.')}</div>`;
+  }
   const S = { start: ti('Scan QR with camera'), stop: ti('Stop camera'), hint: ti('Point the camera at the QR code on the sticker.'), nocam: ti('Camera is not available here. Use the number below or take a photo of the QR.'), notours: ti('This QR code is not a Backfire Stars sticker.'), nofind: ti('Could not read a QR code in that photo.'), wait: ti('Opening the camera...') };
   const scanner = `<div class="card scan"><svg viewBox="0 0 120 120" width="96" height="96" fill="none" stroke="#f5c518" stroke-width="5" stroke-linecap="round" aria-hidden="true"><path d="M10 38V16a6 6 0 0 1 6-6h22M82 10h22a6 6 0 0 1 6 6v22M110 82v22a6 6 0 0 1-6 6H82M38 110H16a6 6 0 0 1-6-6V82"/><rect x="32" y="32" width="22" height="22" rx="3" stroke="#fff"/><rect x="66" y="32" width="22" height="22" rx="3" stroke="#fff"/><rect x="32" y="66" width="22" height="22" rx="3" stroke="#fff"/><path d="M66 70h8M82 66v8M66 84h22M80 78v6" stroke="#fff"/></svg>
 <button type="button" id="scbtn" class="scanbtn">${S.start}</button><p class="mut" id="scmsg">${S.hint}</p><video id="scv" playsinline muted style="display:none;width:100%;max-width:420px;border-radius:12px;border:3px solid var(--gold)"></video><canvas id="scc" style="display:none"></canvas>
@@ -1480,7 +1528,7 @@ function completeTransfer(t) { // moves the number and everything attached to it
   if (m.user_id !== t.seller_uid) return stop('failed', 'failed', 'the number already has another owner');
   if (!b) return stop('failed', 'failed', 'the buyer account was not found');
   if (m.status !== 'active' || isExpired(m)) return stop('failed', 'failed', 'the membership of this number is not active');
-  const owned = q(`SELECT id FROM members WHERE user_id=? AND status<>'reserved'`, b.id);
+  const owned = q(`SELECT id FROM members WHERE user_id=? AND status='active'`, b.id);
   if (owned.length >= maxNumbers()) return stop('limit', 'blocked', 'the buyer account already holds the maximum of ' + maxNumbers() + ' numbers');
   const pend = q1(`SELECT count(*) n FROM orders WHERE member_id=? AND status='pending'`, m.id).n;
   if (pend) { run(`DELETE FROM orders WHERE member_id=? AND status='pending'`, m.id); trLog(t.id, 'system', 'seller pending orders removed', pend + ' unpaid order row(s) of the seller were removed with the number'); }
@@ -1843,7 +1891,7 @@ route('POST', '/admin/delete/:id', async (c) => {
 route('GET', '/admin/customer', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); }
   const n = String(c.url.searchParams.get('n') || '').replace(/\D/g, '');
-  const m = n ? q1('SELECT id FROM members WHERE number=?', +n) : null;
+  const m = n ? (q1('SELECT id FROM members WHERE number=?', +n) || q1('SELECT id FROM members WHERE released_number=? ORDER BY released_at DESC LIMIT 1', +n)) : null;
   redirect(c.res, m ? '/admin/customer/' + m.id : '/admin?cerr=' + encodeURIComponent(n ? 'No member has number ' + fmtNum(+n) + '.' : 'Type a sticker number first.'));
 });
 route('GET', '/admin/customer/:id', async (c) => {
@@ -1869,7 +1917,7 @@ route('GET', '/admin/customer/:id', async (c) => {
 <p><img src="/admin/avatar/${u.id}" onerror="this.style.display='none'" style="width:72px;height:72px;object-fit:cover;border-radius:50%;float:left;margin-right:10px"><b>${h(u.name)}</b><br>${h(u.email)}<br>${h(u.phone)}${u.country ? '<br>' + h(u.country) : ''}<br><span class="mut">Account created ${h((u.created || '').slice(0, 10))}</span></p>
 <p>Verification: ${u.verified ? '<span class="pill ok">verified</span>' : '<span class="pill">' + h(u.verify_status || 'not verified') + '</span>'}${u.verify_photo ? `<br><a href="/admin/verifyphoto/${u.id}" target="_blank"><img src="/admin/verifyphoto/${u.id}" style="width:120px;height:80px;object-fit:cover;border-radius:6px;margin-top:6px"></a>` : ''}</p></div>
 <div class="card"><h2>Membership and status</h2>
-<table><tr><td>Number</td><td class="num">${fmtNum(m.number)}</td></tr><tr><td>Price</td><td>US$${m.price}</td></tr><tr><td>Status</td><td>${h(m.status)}${m.hidden ? ' (hidden)' : ''}${m.suspended_until ? ' <span class="pill bad">suspended until ' + h(m.suspended_until.slice(0, 10)) + '</span>' : ''}</td></tr><tr><td>Paid at</td><td>${h((m.paid_at || '').slice(0, 10)) || '-'}</td></tr><tr><td>Expires</td><td>${m.expires_at ? (isExpired(m) ? '<span class="pill bad">expired ' : '') + h(m.expires_at.slice(0, 10)) + (isExpired(m) ? '</span>' : '') : '-'}</td></tr><tr><td>Pay method</td><td>${h(m.pay_method || '-')}</td></tr>${m.fulfil ? `<tr><td>Print fulfilment</td><td>${h(m.fulfil)}${m.track ? ' &middot; ' + h(m.track) : ''}</td></tr>` : ''}${m.ship_addr ? `<tr><td>Ship to</td><td>${h(m.ship_addr)}, ${h(m.ship_city)} ${h(m.ship_zip)}, ${h(u.country || m.country)}</td></tr>` : ''}<tr><td>Public page shows</td><td>${[m.show_phone && 'phone', m.show_email && 'email', m.show_avatar && 'profile photo', m.show_contact && ('contact: ' + (m.contact || ''))].filter(Boolean).join(', ') || 'all private'}</td></tr></table></div></div>
+<table><tr><td>Number</td><td class="num">${fmtNum(m.number || m.released_number || 0)}${m.status === 'released' ? ' (released)' : ''}</td></tr><tr><td>Price</td><td>US$${m.price}</td></tr><tr><td>Status</td><td>${h(m.status)}${m.hidden ? ' (hidden)' : ''}${m.suspended_until ? ' <span class="pill bad">suspended until ' + h(m.suspended_until.slice(0, 10)) + '</span>' : ''}</td></tr><tr><td>Paid at</td><td>${h((m.paid_at || '').slice(0, 10)) || '-'}</td></tr><tr><td>Expires</td><td>${m.expires_at ? (isExpired(m) ? '<span class="pill bad">expired ' : '') + h(m.expires_at.slice(0, 10)) + (isExpired(m) ? '</span>' : '') : '-'}</td></tr><tr><td>Pay method</td><td>${h(m.pay_method || '-')}</td></tr>${m.fulfil ? `<tr><td>Print fulfilment</td><td>${h(m.fulfil)}${m.track ? ' &middot; ' + h(m.track) : ''}</td></tr>` : ''}${m.ship_addr ? `<tr><td>Ship to</td><td>${h(m.ship_addr)}, ${h(m.ship_city)} ${h(m.ship_zip)}, ${h(u.country || m.country)}</td></tr>` : ''}<tr><td>Public page shows</td><td>${[m.show_phone && 'phone', m.show_email && 'email', m.show_avatar && 'profile photo', m.show_contact && ('contact: ' + (m.contact || ''))].filter(Boolean).join(', ') || 'all private'}</td></tr></table></div></div>
 <div class="card"><h2>Car</h2><p><b>${h(carTitle(m))}</b>${m.city ? ' &middot; ' + h(m.city) : ''}${m.country ? ', ' + h(m.country) : ''}${m.show_name ? '<br>Display name: ' + h(m.show_name) : ''}</p>${carPh.length ? carPh.map(p => `<span style="display:inline-block"><a href="${imgUrl(p)}" target="_blank"><img class="thumb" src="${thumbUrl(p)}"></a><form method="post" action="/admin/photo/${p.id}/delete" onsubmit="return confirm(${jsAttr(ti('Delete this photo?'))})"><button class="alt" style="padding:2px 8px;font-size:11px">Delete</button></form></span>`).join(' ') : '<p class="mut">No car photos.</p>'}</div>
 <div class="card"><h2>Score ${rt ? srcLabel(rt.source) : ''}</h2>${rt ? `<div class="score">${sc(rt.overall)}<span class="mut" style="font-size:16px"> / 1000</span></div><table><tr><td>Fit</td><td>${sc(rt.fit)} / 100</td></tr><tr><td>Originality</td><td>${sc(rt.orig)} / 100</td></tr><tr><td>Rated at</td><td>${h((rt.at || '').slice(0, 16))} UTC</td></tr></table><p>${h(rt.summary)}</p>` : '<p class="mut">Not rated yet.</p>'}${m.review_req ? '<p>Review requested ' + h(m.review_req.slice(0, 10)) + (rt && rt.at >= m.review_req ? ' (done)' : ' <span class="pill">waiting</span>') + '</p>' : ''}
 ${mods.length ? `<table><tr><th>Modification</th><th>Category</th><th>Score</th><th>Reason</th><th>Photos</th><th>Admin override</th></tr>${mods.map(x => `<tr><td>${h(x.title)}${x.description ? '<br><span class="mut">' + h(x.description) + '</span>' : ''}</td><td>${h(x.category)}</td><td>${x.score != null ? sc(x.score) : '-'}</td><td>${h(x.reason || '')}</td><td>${phs.filter(p => p.mod_id === x.id).map(p => `<a href="${imgUrl(p)}" target="_blank"><img class="thumb" src="${thumbUrl(p)}"></a><form method="post" action="/admin/photo/${p.id}/delete" onsubmit="return confirm(${jsAttr(ti('Delete this photo?'))})"><button class="alt" style="padding:2px 8px;font-size:11px">Delete</button></form>`).join(' ')}</td><td><form method="post" action="/admin/mod/adjust/${x.id}" style="display:flex;gap:4px;flex-wrap:wrap"><input name="score" type="number" min="0" max="100" placeholder="0-100" style="width:70px;margin:0" required><input name="reason" placeholder="reason" maxlength="200" style="width:150px;margin:0"><button class="alt">Set score</button></form></td></tr>`).join('')}</table>` : '<p class="mut">No modifications listed.</p>'}
