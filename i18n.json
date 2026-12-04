@@ -343,7 +343,11 @@
   "Front, side, rear and engine bay, taken live with your camera.": "الأمام والجانب والخلف ومحرك العربية، مصوّرة مباشرة بكاميرتك.",
   "Each modification with a photo can earn points.": "كل تعديل مع صورة يمكن أن يضيف نقاطًا.",
   "Submit your car for the Backfire Stars AI review. Reviews run in batches, not instantly.": "أرسل عربيتك لمراجعة الذكاء الاصطناعي في Backfire Stars. المراجعات تتم على دفعات وليست فورية.",
-  "Rated members appear in the ranking. Add more modifications to climb.": "الأعضاء الذين تم تقييمهم يظهرون في الترتيب. أضف تعديلات أكثر لتتقدم."
+  "Rated members appear in the ranking. Add more modifications to climb.": "الأعضاء الذين تم تقييمهم يظهرون في الترتيب. أضف تعديلات أكثر لتتقدم.",
+  "Welcome to Backfire Stars!": "أهلًا بك في Backfire Stars!",
+  "Your account is ready.": "حسابك جاهز.",
+  "Next step: pick your number below, then pay to activate it.": "الخطوة التالية: اختر رقمك بالأسفل ثم ادفع لتفعيله.",
+  "Continue to payment": "متابعة إلى الدفع"
  },
  "fr": {
   "Number (1 - 250,000)": "Numéro (de 1 à 250 000)",
@@ -689,6 +693,10 @@
   "Front, side, rear and engine bay, taken live with your camera.": "Avant, côté, arrière et compartiment moteur, prises en direct avec votre appareil.",
   "Each modification with a photo can earn points.": "Chaque modification avec photo peut rapporter des points.",
   "Submit your car for the Backfire Stars AI review. Reviews run in batches, not instantly.": "Soumettez votre voiture à la revue IA de Backfire Stars. Les revues se font par lots, pas instantanément.",
-  "Rated members appear in the ranking. Add more modifications to climb.": "Les membres notés apparaissent au classement. Ajoutez des modifications pour monter."
+  "Rated members appear in the ranking. Add more modifications to climb.": "Les membres notés apparaissent au classement. Ajoutez des modifications pour monter.",
+  "Welcome to Backfire Stars!": "Bienvenue chez Backfire Stars !",
+  "Your account is ready.": "Votre compte est prêt.",
+  "Next step: pick your number below, then pay to activate it.": "Étape suivante : choisissez votre numéro ci-dessous, puis payez pour l'activer.",
+  "Continue to payment": "Continuer vers le paiement"
  }
 }
