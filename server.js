@@ -1396,19 +1396,19 @@ Object.assign(T, {
   "Transfer my number": { ar: "نقل رقمي", fr: "Transférer mon numéro" },
   "Transfer a number": { ar: "نقل رقم", fr: "Transférer un numéro" },
   "Number to transfer": { ar: "الرقم اللي عايز تنقله", fr: "Numéro à transférer" },
-  "Buyer's email": { ar: "إيميل المشتري", fr: "E-mail de l'acheteur" },
-  "Buyer's phone with country code": { ar: "تليفون المشتري مع كود الدولة", fr: "Téléphone de l'acheteur avec l'indicatif" },
+  "Recipient's email": { ar: "إيميل المستلم", fr: "E-mail du destinataire" },
+  "Recipient's phone with country code": { ar: "تليفون المستلم مع كود الدولة", fr: "Téléphone du destinataire avec l'indicatif" },
   "Send the confirmation codes": { ar: "ابعت أكواد التأكيد", fr: "Envoyer les codes de confirmation" },
-  "The buyer gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the buyer already has a Backfire Stars account, use the email of that account.": { ar: "المشتري هيجيله إيميل فيه لينك وكود من 6 أرقام، وأنت كمان. مفيش حاجة بتتنقل غير لما الاتنين تأكدوا. الأكواد صالحة 24 ساعة. لو المشتري عنده حساب في Backfire Stars، استخدم إيميل الحساب ده.", fr: "L'acheteur reçoit un e-mail avec un lien et un code à 6 chiffres, et vous aussi. Rien ne bouge avant que vous ayez confirmé tous les deux. Les codes sont valables 24 heures. Si l'acheteur a déjà un compte Backfire Stars, utilisez l'e-mail de ce compte." },
+  "The recipient gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the recipient already has a Backfire Stars account, use the email of that account.": { ar: "المستلم هيجيله إيميل فيه لينك وكود من 6 أرقام، وأنت كمان. مفيش حاجة بتتنقل غير لما الاتنين تأكدوا. الأكواد صالحة 24 ساعة. لو المستلم عنده حساب في Backfire Stars، استخدم إيميل الحساب ده.", fr: "Le destinataire reçoit un e-mail avec un lien et un code à 6 chiffres, et vous aussi. Rien ne bouge avant que vous ayez confirmé tous les deux. Les codes sont valables 24 heures. Si le destinataire a déjà un compte Backfire Stars, utilisez l'e-mail de ce compte." },
   "The number moves with everything attached to it: the car details, the photos, the modifications and the rating. The sticker you already printed keeps working and its QR code will show the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": { ar: "الرقم بيتنقل بكل اللي مربوط بيه: بيانات العربية والصور والتعديلات والتقييم. الاستيكر اللي طبعته بيفضل شغال، والـ QR بتاعه هيوري المالك الجديد. الاتنين بتأكدوا بكود بيجيلهم على إيميلهم، وكل خطوة مسجلة عند النادي.", fr: "Le numéro part avec tout ce qui y est rattaché : les détails de la voiture, les photos, les modifications et la note. L'autocollant déjà imprimé continue de fonctionner et son QR code affichera le nouveau propriétaire. Vous confirmez tous les deux avec un code envoyé à votre propre e-mail, et chaque étape est enregistrée par le club." },
-  "I understand that after the buyer and I both confirm, this number and its car move to the buyer and I cannot undo it.": { ar: "فاهم إنه بعد ما أنا والمشتري نأكد، الرقم والعربية بتاعته بيتنقلوا للمشتري ومش هقدر أرجع في كلامي.", fr: "Je comprends qu'après confirmation des deux côtés, ce numéro et sa voiture passent à l'acheteur et je ne peux plus revenir en arrière." },
+  "I understand that after the recipient and I both confirm, this number and its car move to the recipient and I cannot undo it.": { ar: "فاهم إنه بعد ما أنا والمستلم نأكد، الرقم والعربية بتاعته بيتنقلوا للمستلم ومش هقدر أرجع في كلامي.", fr: "Je comprends qu'après confirmation des deux côtés, ce numéro et sa voiture passent au destinataire et je ne peux plus revenir en arrière." },
   "Transfer": { ar: "نقل", fr: "Transférer" },
   "Any money agreed between the two of you is between you; the club takes no fee for a transfer.": { ar: "أي فلوس تتفقوا عليها بينكم انتوا الاتنين، والنادي مش بياخد أي عمولة على النقل.", fr: "Tout montant convenu entre vous deux vous concerne : le club ne prend aucune commission sur un transfert." },
   "Transfer in progress": { ar: "نقل جارٍ", fr: "Transfert en cours" },
   "Open my confirmation page": { ar: "افتح صفحة التأكيد بتاعتي", fr: "Ouvrir ma page de confirmation" },
   "Cancel this transfer": { ar: "إلغاء هذا النقل", fr: "Annuler ce transfert" },
   "Cancel this transfer? Nothing changes and the number stays yours.": { ar: "تلغي النقل ده؟ مفيش أي تغيير والرقم يفضل معاك.", fr: "Annuler ce transfert ? Rien ne change et le numéro reste le vôtre." },
-  "Codes sent. Check your email and the buyer's email.": { ar: "الأكواد اتبعتت. شوف إيميلك وإيميل المشتري.", fr: "Codes envoyés. Vérifiez votre e-mail et celui de l'acheteur." },
+  "Codes sent. Check your email and the recipient's email.": { ar: "الأكواد اتبعتت. شوف إيميلك وإيميل المستلم.", fr: "Codes envoyés. Vérifiez votre e-mail et celui du destinataire." },
   "Transfer canceled. The number stays yours.": { ar: "النقل اتلغى. الرقم فضل معاك.", fr: "Transfert annulé. Le numéro reste le vôtre." },
   "No number to transfer": { ar: "مافيش رقم تنقله", fr: "Aucun numéro à transférer" },
   "Transferring is for members with an active, paid number that has not expired.": { ar: "النقل للأعضاء اللي عندهم رقم نشط ومدفوع ولسه ما انتهاش.", fr: "Le transfert est réservé aux membres dont le numéro est actif, payé et non expiré." },
@@ -1421,10 +1421,10 @@ Object.assign(T, {
   "Type the 6-digit code we sent to your email to confirm.": { ar: "اكتب الكود المكوّن من 6 أرقام اللي بعتناه على إيميلك للتأكيد.", fr: "Saisissez le code à 6 chiffres envoyé à votre e-mail pour confirmer." },
   "Type the 6-digit code we sent to your email to accept.": { ar: "اكتب الكود المكوّن من 6 أرقام اللي بعتناه على إيميلك للقبول.", fr: "Saisissez le code à 6 chiffres envoyé à votre e-mail pour accepter." },
   "Code from your email": { ar: "الكود اللي في إيميلك", fr: "Code reçu par e-mail" },
-  "Only confirm if you really want to transfer this number. When the buyer confirms too, the number and its car move to their account and it cannot be undone.": { ar: "أكّد بس لو فعلاً عايز تنقل الرقم ده. لما المشتري يأكد كمان، الرقم والعربية بيتنقلوا لحسابه ومش هينفع ترجع.", fr: "Ne confirmez que si vous voulez vraiment transférer ce numéro. Quand l'acheteur confirme aussi, le numéro et sa voiture passent sur son compte et c'est irréversible." },
+  "Only confirm if you really want to transfer this number. When the recipient confirms too, the number and its car move to their account and it cannot be undone.": { ar: "أكّد بس لو فعلاً عايز تنقل الرقم ده. لما المستلم يأكد كمان، الرقم والعربية بيتنقلوا لحسابه ومش هينفع ترجع.", fr: "Ne confirmez que si vous voulez vraiment transférer ce numéro. Quand le destinataire confirme aussi, le numéro et sa voiture passent sur son compte et c'est irréversible." },
   "The code works until": { ar: "الكود صالح لحد", fr: "Le code est valable jusqu'au" },
   "You confirmed": { ar: "أنت أكّدت", fr: "Vous avez confirmé" },
-  "The number moves as soon as the buyer confirms with their own code. The codes work until": { ar: "الرقم بيتنقل أول ما المشتري يأكد بكوده. الأكواد صالحة لحد", fr: "Le numéro est transféré dès que l'acheteur confirme avec son propre code. Les codes sont valables jusqu'au" },
+  "The number moves as soon as the recipient confirms with their own code. The codes work until": { ar: "الرقم بيتنقل أول ما المستلم يأكد بكوده. الأكواد صالحة لحد", fr: "Le numéro est transféré dès que le destinataire confirme avec son propre code. Les codes sont valables jusqu'au" },
   "Receive": { ar: "استلم", fr: "Recevez" },
   "A member": { ar: "عضو", fr: "Un membre" },
   "is transferring Backfire Stars number": { ar: "بينقل رقم Backfire Stars", fr: "transfère le numéro Backfire Stars" },
@@ -1443,7 +1443,7 @@ Object.assign(T, {
   "Transfer done": { ar: "النقل تم", fr: "Transfert effectué" },
   "was transferred to": { ar: "اتنقل إلى", fr: "a été transféré à" },
   "It is no longer in your account. The car, the photos and the rating went with it.": { ar: "الرقم خرج من حسابك. العربية والصور والتقييم راحوا معاه.", fr: "Il n'est plus sur votre compte. La voiture, les photos et la note sont partis avec." },
-  "is now in the buyer account": { ar: "بقى في حساب المشتري", fr: "est maintenant sur le compte de l'acheteur" },
+  "is now in the recipient's account": { ar: "بقى في حساب المستلم", fr: "est maintenant sur le compte du destinataire" },
   "It is in your account with the car, the photos and the rating.": { ar: "بقى في حسابك مع العربية والصور والتقييم.", fr: "Il est sur votre compte avec la voiture, les photos et la note." },
   "Log in with that email to see the number in My car.": { ar: "سجّل الدخول بالإيميل ده عشان تشوف الرقم في عربيتي.", fr: "Connectez-vous avec cet e-mail pour voir le numéro dans Ma voiture." },
   "This transfer is closed": { ar: "النقل ده مقفول", fr: "Ce transfert est clos" },
@@ -1528,10 +1528,10 @@ function completeTransfer(t) { // moves the number and everything attached to it
   };
   if (!m) return stop('failed', 'failed', 'the number no longer exists');
   if (m.user_id !== t.seller_uid) return stop('failed', 'failed', 'the number already has another owner');
-  if (!b) return stop('failed', 'failed', 'the buyer account was not found');
+  if (!b) return stop('failed', 'failed', 'the recipient account was not found');
   if (m.status !== 'active' || isExpired(m)) return stop('failed', 'failed', 'the membership of this number is not active');
   const owned = q(`SELECT id FROM members WHERE user_id=? AND status='active'`, b.id);
-  if (owned.length >= maxNumbers()) return stop('limit', 'blocked', 'the buyer account already holds the maximum of ' + maxNumbers() + ' numbers');
+  if (owned.length >= maxNumbers()) return stop('limit', 'blocked', 'the recipient account already holds the maximum of ' + maxNumbers() + ' numbers');
   const pend = q1(`SELECT count(*) n FROM orders WHERE member_id=? AND status='pending'`, m.id).n;
   if (pend) { run(`DELETE FROM orders WHERE member_id=? AND status='pending'`, m.id); trLog(t.id, 'system', 'seller pending orders removed', pend + ' unpaid order row(s) of the seller were removed with the number'); }
   run('UPDATE members SET user_id=?, show_name=? WHERE id=?', b.id, String(b.name || '').trim().split(/\s+/)[0].slice(0, 40), m.id);
@@ -1561,13 +1561,13 @@ route('GET', '/sell', async (c) => {
 <p class="mut">${tr('Any money agreed between the two of you is between you; the club takes no fee for a transfer.')}</p>
 <form method="post" action="/sell">
 <label>${tr('Number to transfer')}</label><select name="member" required>${mine.map(x => `<option value="${x.id}">${fmtNum(x.number)} &middot; ${h(carTitle(x))}</option>`).join('')}</select>
-<label>${tr("Buyer's email")}</label><input name="buyer_email" type="email" required maxlength="120" placeholder="buyer@example.com">
-<label>${tr("Buyer's phone with country code")}</label><input name="buyer_phone" required maxlength="30" inputmode="tel" placeholder="+20...">
-<label style="display:flex;gap:8px;color:var(--tx)"><input type="checkbox" name="ok" style="width:auto;margin-top:6px" required> <span>${tr('I understand that after the buyer and I both confirm, this number and its car move to the buyer and I cannot undo it.')}</span></label>
+<label>${tr("Recipient's email")}</label><input name="buyer_email" type="email" required maxlength="120" placeholder="buyer@example.com">
+<label>${tr("Recipient's phone with country code")}</label><input name="buyer_phone" required maxlength="30" inputmode="tel" placeholder="+20...">
+<label style="display:flex;gap:8px;color:var(--tx)"><input type="checkbox" name="ok" style="width:auto;margin-top:6px" required> <span>${tr('I understand that after the recipient and I both confirm, this number and its car move to the recipient and I cannot undo it.')}</span></label>
 <button>${tr('Send the confirmation codes')}</button></form>
-<p class="mut">${tr('The buyer gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the buyer already has a Backfire Stars account, use the email of that account.')}</p></div>` : `<div class="card"><h2>${tr('No number to transfer')}</h2><p>${tr('Transferring is for members with an active, paid number that has not expired.')}</p><p><a class="btn" href="/numbers">${tr('Pick a number')}</a></p></div>`;
+<p class="mut">${tr('The recipient gets an email with a link and a 6-digit code, and so do you. Nothing moves until both of you confirm. The codes work for 24 hours. If the recipient already has a Backfire Stars account, use the email of that account.')}</p></div>` : `<div class="card"><h2>${tr('No number to transfer')}</h2><p>${tr('Transferring is for members with an active, paid number that has not expired.')}</p><p><a class="btn" href="/numbers">${tr('Pick a number')}</a></p></div>`;
   const listCard = mine.length ? `<div class="card"><h2>${tr('My numbers')}</h2><table><tr><th>${tr('Number')}</th><th>${tr('Car')}</th><th>${tr('Valid until')}</th><th></th></tr>${mine.map(x => `<tr><td class="num">${fmtNum(x.number)}</td><td>${h(carTitle(x))}</td><td>${h((x.expires_at || '').slice(0, 10) || '—')}</td><td><a href="/v/${h(x.token)}">${tr('Public page')}</a></td></tr>`).join('')}</table></div>` : '';
-  html(c.res, page('Transfer', `<h1>${tr('Transfer my number')}</h1>${sent ? msg(tr('Codes sent. Check your email and the buyer\'s email.'), false) : ''}${canceled ? msg(tr('Transfer canceled. The number stays yours.'), false) : ''}${err ? msg(h(err), true) : ''}${openCard}${numCard}${listCard}`, c.user));
+  html(c.res, page('Transfer', `<h1>${tr('Transfer my number')}</h1>${sent ? msg(tr('Codes sent. Check your email and the recipient\'s email.'), false) : ''}${canceled ? msg(tr('Transfer canceled. The number stays yours.'), false) : ''}${err ? msg(h(err), true) : ''}${openCard}${numCard}${listCard}`, c.user));
 });
 route('POST', '/sell', async (c) => {
   if (!need(c)) return; sweepTransfers();
@@ -1580,14 +1580,14 @@ route('POST', '/sell', async (c) => {
   if (!f.ok) return bad('Please tick the box to confirm.');
   const email = String(f.buyer_email || '').trim().toLowerCase().slice(0, 120);
   const phone = String(f.buyer_phone || '').trim().slice(0, 30);
-  if (!/^\S+@\S+\.\S+$/.test(email)) return bad('The buyer email is not valid.');
-  if ((phone.match(/\d/g) || []).length < 7) return bad('The buyer phone needs a country code and at least 7 digits.');
-  if (email === String(c.user.email || '').toLowerCase()) return bad('The buyer email is your own email.');
-  if (digits(phone) === digits(c.user.phone)) return bad('The buyer phone is your own phone.');
+  if (!/^\S+@\S+\.\S+$/.test(email)) return bad('The recipient email is not valid.');
+  if ((phone.match(/\d/g) || []).length < 7) return bad('The recipient phone needs a country code and at least 7 digits.');
+  if (email === String(c.user.email || '').toLowerCase()) return bad('The recipient email is your own email.');
+  if (digits(phone) === digits(c.user.phone)) return bad('The recipient phone is your own phone.');
   if (trOpen(m.id)) return bad('This number already has a transfer in progress.');
   const bu = q1('SELECT * FROM users WHERE email=?', email);
-  if (bu && bu.id === c.user.id) return bad('The buyer email is your own email.');
-  if (bu && bu.suspended_until && bu.suspended_until > new Date().toISOString()) return bad('That buyer account is suspended.');
+  if (bu && bu.id === c.user.id) return bad('The recipient email is your own email.');
+  if (bu && bu.suspended_until && bu.suspended_until > new Date().toISOString()) return bad('That recipient account is suspended.');
   const scode = trCode(), bcode = trCode(), now = new Date().toISOString();
   const r = run(`INSERT INTO transfers(member_id,number,seller_uid,buyer_email,buyer_phone,buyer_uid,seller_tok,buyer_tok,status,expires) VALUES(?,?,?,?,?,?,?,?,'pending',?)`, m.id, m.number, c.user.id, email, phone, bu ? bu.id : null, trTok(), trTok(), new Date(Date.now() + TR_HOURS * 3600e3).toISOString());
   const id = Number(r.lastInsertRowid);
@@ -1600,7 +1600,7 @@ To confirm the transfer, open this link and type the code below:
 ${BASE}/transfer/s/${t.seller_tok}
 Code: ${scode}
 
-The link and the code work for ${TR_HOURS} hours. Nothing moves until you and the buyer both confirm.
+The link and the code work for ${TR_HOURS} hours. Nothing moves until you and the recipient both confirm.
 Any money agreed between the two of you is between you; the club takes no fee for a transfer. If you did not start this, ignore this email: the transfer expires by itself, and you can cancel it on the transfer page.
 
 - Backfire Stars
@@ -1640,13 +1640,13 @@ route('GET', '/transfer/s/:tok', async (c) => {
   const m = q1('SELECT * FROM members WHERE id=?', t.member_id) || {};
   if (t.status === 'done') return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('was transferred to')}</span> <b>${h(t.buyer_email)}</b>.</p><p>${tr('It is no longer in your account. The car, the photos and the rating went with it.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/sell">${tr('Transfer')}</a></p>`));
   if (!trLive(t)) return html(c.res, trClosed(tr('This transfer is closed'), `<p>${trPill(t)}</p><p>${tr('This transfer can no longer be confirmed. Start a new one from the transfer page if you still want to transfer this number.')}</p><p><a class="btn" href="/sell">${tr('Transfer')}</a></p>`));
-  if (t.seller_ok_at) return html(c.res, trClosed(tr('You confirmed'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('to')}</span> <b>${h(t.buyer_email)}</b>. ${trPill(t)}</p><p>${tr('The number moves as soon as the buyer confirms with their own code. The codes work until')} ${h(trDate(t.expires))}.</p><p><a class="btn alt" href="/sell">${tr('Transfer')}</a></p>`));
+  if (t.seller_ok_at) return html(c.res, trClosed(tr('You confirmed'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('to')}</span> <b>${h(t.buyer_email)}</b>. ${trPill(t)}</p><p>${tr('The number moves as soon as the recipient confirms with their own code. The codes work until')} ${h(trDate(t.expires))}.</p><p><a class="btn alt" href="/sell">${tr('Transfer')}</a></p>`));
   html(c.res, page(tr('Confirm the transfer'), `<h1>${tr('Confirm the transfer of')} <span class="num">${fmtNum(t.number)}</span></h1>
 <div class="card"><p>${tr('You are transferring')} <b class="num">${fmtNum(t.number)}</b> (${h(carTitle(m))}) ${tr('to')} <b>${h(t.buyer_email)}</b>.</p>
 <p>${tr('Type the 6-digit code we sent to your email to confirm.')}</p>
 <form method="post" action="/transfer/s/${h(t.seller_tok)}"><label>${tr('Code from your email')}</label><input name="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" required autocomplete="one-time-code" style="letter-spacing:6px;font-size:22px;max-width:200px"><button>${tr('Confirm the transfer')}</button></form>
 <p class="mut">${tr('Any money agreed between the two of you is between you; the club takes no fee for a transfer.')}</p>
-<p class="mut">${tr('Only confirm if you really want to transfer this number. When the buyer confirms too, the number and its car move to their account and it cannot be undone.')}</p>
+<p class="mut">${tr('Only confirm if you really want to transfer this number. When the recipient confirms too, the number and its car move to their account and it cannot be undone.')}</p>
 <p class="mut">${tr('The code works until')} ${h(trDate(t.expires))}.</p></div>`, c.user));
 });
 route('POST', '/transfer/s/:tok', async (c) => {
@@ -1671,7 +1671,7 @@ route('GET', '/transfer/b/:tok', async (c) => {
   const s = q1('SELECT name,email FROM users WHERE id=?', t.seller_uid) || {};
   if (t.status === 'done') {
     const mine = c.user && c.user.id === t.buyer_uid;
-    return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('is now in the buyer account')}</span> <b>${h(t.buyer_email)}</b>.</p>${mine ? `<p>${tr('It is in your account with the car, the photos and the rating.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/v/${h(m.token)}">${tr('Public page')}</a></p>` : `<p>${tr('Log in with that email to see the number in My car.')}</p><p><a class="btn" href="/login?next=${encodeURIComponent('/transfer/b/' + c.p.tok)}">${tr('Log in')}</a></p>`}`, c.user));
+    return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('is now in the recipient\'s account')}</span> <b>${h(t.buyer_email)}</b>.</p>${mine ? `<p>${tr('It is in your account with the car, the photos and the rating.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/v/${h(m.token)}">${tr('Public page')}</a></p>` : `<p>${tr('Log in with that email to see the number in My car.')}</p><p><a class="btn" href="/login?next=${encodeURIComponent('/transfer/b/' + c.p.tok)}">${tr('Log in')}</a></p>`}`, c.user));
   }
   if (!trLive(t)) return html(c.res, trClosed(tr('This transfer is closed'), `<p>${trPill(t)}</p><p>${tr('This transfer can no longer be accepted.')}</p>`));
   if (!t.buyer_ok_at) return html(c.res, page(tr('Accept the transfer'), `<h1>${tr('Receive')} <span class="num">${fmtNum(t.number)}</span></h1>
