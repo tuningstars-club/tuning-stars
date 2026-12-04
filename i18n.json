@@ -607,7 +607,9 @@
     "Delete your account and all your data? ALL your numbers, cars and photos are deleted and the numbers are released.": "حذف حسابك وكل بياناتك؟ تُحذف كل أرقامك وسياراتك وصورك وتُحرَّر الأرقام.",
     "Payment not finished": "الدفع لم يكتمل",
     "Release this number now": "حرّر هذا الرقم الآن",
-    "You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.": "تنتقل إلى صفحة كاشير الآمنة للدفع ثم تعود هنا. يُفعَّل رقمك تلقائيًا بعد تأكيد كاشير للدفع."
+    "You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.": "تنتقل إلى صفحة كاشير الآمنة للدفع ثم تعود هنا. يُفعَّل رقمك تلقائيًا بعد تأكيد كاشير للدفع.",
+    "Number": "الرقم",
+    "Your car needs at least one photo. Upload a replacement first if you want a different main photo.": "سيارتك تحتاج صورة واحدة على الأقل. ارفع صورة بديلة أولًا إذا أردت صورة رئيسية مختلفة."
   },
   "fr": {
     "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -1217,6 +1219,8 @@
     "Delete your account and all your data? ALL your numbers, cars and photos are deleted and the numbers are released.": "Supprimer votre compte et toutes vos données ? Tous vos numéros, voitures et photos sont supprimés et les numéros sont libérés.",
     "Payment not finished": "Paiement non terminé",
     "Release this number now": "Libérer ce numéro maintenant",
-    "You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.": "Vous passez à la page sécurisée de Kashier pour payer, puis vous revenez ici. Votre numéro est activé automatiquement dès que Kashier confirme le paiement."
+    "You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.": "Vous passez à la page sécurisée de Kashier pour payer, puis vous revenez ici. Votre numéro est activé automatiquement dès que Kashier confirme le paiement.",
+    "Number": "Numéro",
+    "Your car needs at least one photo. Upload a replacement first if you want a different main photo.": "Votre voiture a besoin d'au moins une photo. Ajoutez d'abord une photo de remplacement si vous voulez une autre photo principale."
   }
 }
