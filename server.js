@@ -636,7 +636,7 @@ route('POST', '/signup', async (c) => {
   const r = run('INSERT INTO users(email,pass,name,phone,consent_at,country) VALUES(?,?,?,?,?,?)', email, hashPw(f.password), f.name.trim().slice(0, 80), f.phone.trim().slice(0, 30), new Date().toISOString(), f.country);
   { const rc = parseCookies(c.req).ref; const rm = rc && q1(`SELECT m.user_id, u.email, u.phone FROM members m JOIN users u ON u.id=m.user_id WHERE m.ref_code=? AND m.status='active'`, rc);
     if (rm && rm.email !== email && digits(rm.phone) !== digits(f.phone)) run('UPDATE users SET referred_by=? WHERE id=?', rm.user_id, Number(r.lastInsertRowid)); }
-  sendMail(email, 'Welcome to Backfire Stars', `Hello ${f.name.trim().split(/\s+/)[0]},\n\nWelcome to Backfire Stars. Your account is ready.\n\nNext step: pick your number (1 to ${MAX_CARS.toLocaleString()}) and pay to activate it: ${BASE}/numbers\n\nAfter you pay you download your sticker file, print it at any print shop and put it on the rear window of your car. Then you can verify your account, upload your car photos and modifications and get your rating.\n\n---\nأهلًا بك في Backfire Stars. حسابك جاهز. الخطوة التالية: اختر رقمك وادفع لتفعيله: ${BASE}/numbers\n`).catch(() => {});
+  sendMail(email, 'Welcome to Backfire Stars', `Hello ${f.name.trim().split(/\s+/)[0]},\n\nWelcome to Backfire Stars. Your account is ready.\n\nNext step: pick your number (1 to ${MAX_CARS.toLocaleString()}, worldwide) and pay to activate it: ${BASE}/numbers\n\nAfter you pay you download your sticker file, print it at any print shop and put it on the rear window of your car. Then you can verify your account, upload your car photos and modifications and get your rating.\n\n---\nأهلًا بك في Backfire Stars. حسابك جاهز. الخطوة التالية: اختر رقمك وادفع لتفعيله: ${BASE}/numbers\n`).catch(() => {});
   redirect(c.res, c.url.searchParams.get('next') || '/numbers?welcome=1', setSession(Number(r.lastInsertRowid)));
 });
 const loginForm = (e = '') => `<h1>${tr('Log in')}</h1>${msg(e, true)}<form method="post" class="card"><label>${tr('Email')}</label><input name="email" type="email" required><label>${tr('Password')}</label><input name="password" type="password" required><button>${tr('Log in')}</button> <a href="/signup">${tr('Create account ')}</a> | <a href="/forgot">${tr('Forgot password?')}</a></form>`;
@@ -1375,7 +1375,7 @@ function completeTransfer(t) { // moves the number and everything attached to it
   return 'done';
 }
 function trTryComplete(t) { if (t && t.seller_ok_at && t.buyer_ok_at && t.buyer_uid) return completeTransfer(t); return null; }
-const trClosed = (title, body) => page(title, `<h1>${h(title)}</h1><div class="card">${body}</div>`, null);
+const trClosed = (title, body, user = null) => page(title, `<h1>${h(title)}</h1><div class="card">${body}</div>`, user);
 
 route('GET', '/sell', async (c) => {
   if (!need(c)) return; sweepTransfers(); sweepHolds();
@@ -1495,7 +1495,7 @@ route('GET', '/transfer/b/:tok', async (c) => {
   const s = q1('SELECT name,email FROM users WHERE id=?', t.seller_uid) || {};
   if (t.status === 'done') {
     const mine = c.user && c.user.id === t.buyer_uid;
-    return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('is now in the buyer account')}</span> <b>${h(t.buyer_email)}</b>.</p>${mine ? `<p>${tr('It is in your account with the car, the photos and the rating.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/v/${h(m.token)}">${tr('Public page')}</a></p>` : `<p>${tr('Log in with that email to see the number in My car.')}</p><p><a class="btn" href="/login?next=${encodeURIComponent('/transfer/b/' + c.p.tok)}">${tr('Log in')}</a></p>`}`));
+    return html(c.res, trClosed(tr('Transfer done'), `<p><b class="num">${fmtNum(t.number)}</b> <span>${tr('is now in the buyer account')}</span> <b>${h(t.buyer_email)}</b>.</p>${mine ? `<p>${tr('It is in your account with the car, the photos and the rating.')}</p><p><a class="btn" href="/me">${tr('My car')}</a> <a class="btn alt" href="/v/${h(m.token)}">${tr('Public page')}</a></p>` : `<p>${tr('Log in with that email to see the number in My car.')}</p><p><a class="btn" href="/login?next=${encodeURIComponent('/transfer/b/' + c.p.tok)}">${tr('Log in')}</a></p>`}`, c.user));
   }
   if (!trLive(t)) return html(c.res, trClosed(tr('This transfer is closed'), `<p>${trPill(t)}</p><p>${tr('This transfer can no longer be accepted.')}</p>`));
   if (!t.buyer_ok_at) return html(c.res, page(tr('Accept the transfer'), `<h1>${tr('Receive')} <span class="num">${fmtNum(t.number)}</span></h1>
@@ -1559,7 +1559,7 @@ route('GET', '/admin/transfers/:id', async (c) => {
   if (!t) return html(c.res, page('Transfers', '<h1>Not found</h1>', c.user), 404);
   const logs = q('SELECT * FROM transfer_log WHERE transfer_id=? ORDER BY id', t.id);
   const s = q1('SELECT email,name FROM users WHERE id=?', t.seller_uid) || {}, b = t.buyer_uid ? q1('SELECT email,name FROM users WHERE id=?', t.buyer_uid) : null;
-  html(c.res, page('Transfer ' + t.id, `<h1>${tr('Transfer')} ${t.id}</h1><p><a href="/admin/transfers">${tr('All transfers')}</a></p><div class="card"><p><b class="num">${fmtNum(t.number)}</b> ${trPill(t)}</p><p>${tr('Seller')}: ${h(s.name || '')} &lt;${h(s.email || '')}&gt;<br>${tr('Buyer')}: ${h(t.buyer_email)} ${h(t.buyer_phone || '')}${b ? ' (' + tr('account') + ' ' + b.id + ')' : ''}<br>${tr('Started')} ${h(trDate(t.created))} &middot; ${tr('Codes expire')} ${h(trDate(t.expires))}${t.done_at ? ' &middot; ' + tr('Done') + ' ' + h(trDate(t.done_at)) : ''}</p></div><div class="card"><h2>${tr('Log')}</h2><table><tr><th>${tr('When')}</th><th>${tr('Who')}</th><th>${tr('What')}</th><th>${tr('Detail')}</th></tr>${logs.map(l => `<tr><td>${h(trDate(l.at))}</td><td>${h(l.actor)}</td><td>${h(l.event)}</td><td>${h(l.detail)}</td></tr>`).join('')}</table></div>`, c.user));
+  html(c.res, page('Transfer ' + t.id, `<h1>${tr('Transfer')} ${t.id}</h1><p><a href="/admin/transfers">${tr('All transfers')}</a></p><div class="card"><p><b class="num">${fmtNum(t.number)}</b> ${trPill(t)}</p><p>${tr('Seller')}: ${h(s.name || '')} &lt;${h(s.email || '')}&gt;<br>${tr('Buyer')}: ${h(t.buyer_email)} ${h(t.buyer_phone || '')}${b && b.id ? ' (' + tr('account') + ' ' + (b.id || '') + ')' : ''}<br>${tr('Started')} ${h(trDate(t.created))} &middot; ${tr('Codes expire')} ${h(trDate(t.expires))}${t.done_at ? ' &middot; ' + tr('Done') + ' ' + h(trDate(t.done_at)) : ''}</p></div><div class="card"><h2>${tr('Log')}</h2><table><tr><th>${tr('When')}</th><th>${tr('Who')}</th><th>${tr('What')}</th><th>${tr('Detail')}</th></tr>${logs.map(l => `<tr><td>${h(trDate(l.at))}</td><td>${h(l.actor)}</td><td>${h(l.event)}</td><td>${h(l.detail)}</td></tr>`).join('')}</table></div>`, c.user));
 });
 route('GET', '/profile', async (c) => {
   if (!need(c)) return; const u = c.user; const m = curM(u) || {};
