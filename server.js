@@ -1887,6 +1887,14 @@ route('GET', '/api/review-queue', async (c) => {
   if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
   jres(c.res, 200, { rubric: RUBRIC, items: queue().map(m => ({ member_id: m.id, number: m.number, car: carTitle(m), mods: q('SELECT id,title,category,description FROM mods WHERE member_id=?', m.id).map(x => ({ ...x, photos: q('SELECT id,created FROM photos WHERE mod_id=?', x.id).map(p => `${BASE}/img/${p.id}`) })), car_photos: q('SELECT id,created FROM photos WHERE member_id=? AND mod_id IS NULL', m.id).map(p => `${BASE}/img/${p.id}`) })) });
 });
+route('GET', '/api/payments/status', async (c) => { // monitoring: paid orders, unfinished sessions checked with Kashier, and the latest webhook results
+  if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
+  const paid = q(`SELECT o.id, o.amount, o.method, o.ref, o.paid_at, m.number, m.status mstatus FROM orders o JOIN members m ON m.id=o.member_id WHERE o.status='paid' ORDER BY o.id DESC LIMIT 20`);
+  const pend = q(`SELECT o.id, o.amount, o.ref, o.session_id, m.number, m.status mstatus FROM orders o JOIN members m ON m.id=o.member_id WHERE o.status='pending' AND o.session_id IS NOT NULL ORDER BY o.id DESC LIMIT 10`);
+  const pending = [];
+  for (const o of pend) { const st = await kashierSessionStatus(o); pending.push({ ...o, kashier: st }); }
+  jres(c.res, 200, { paid, pending, webhooks: q('SELECT at, result FROM webhook_log ORDER BY id DESC LIMIT 12'), mode: process.env.KASHIER_MODE || 'test' });
+});
 route('POST', '/api/review-scores', async (c) => {
   if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
   let b; try { b = JSON.parse(await readBody(c.req)); } catch { return jres(c.res, 400, { error: 'bad json' }); }
