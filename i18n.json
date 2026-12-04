@@ -348,7 +348,7 @@
     "Welcome to Backfire Stars!": "أهلًا بك في Backfire Stars!",
     "Your account is ready.": "حسابك جاهز.",
     "Next step: pick your number below, then pay to activate it.": "الخطوة التالية: اختر رقمك بالأسفل ثم ادفع لتفعيله.",
-    "Continue to payment": "متابعة إلى الدفع",
+    "Continue to payment": "متابعة الدفع",
     "Limited worldwide: 250,000 numbers only. Claim yours.": "على مستوى العالم: 250,000 رقم بس. احجز رقمك.",
     "Add photo": "أضف صورة",
     "Main photo": "الصورة الرئيسية",
@@ -604,7 +604,10 @@
     "Photo limit reached": "وصلت إلى الحد الأقصى للصور",
     "This exact photo is already on the site. Please take a new photo of your own car.": "هذه الصورة نفسها موجودة على الموقع بالفعل. التقط صورة جديدة لسيارتك.",
     "This does not look like a photo of a car. Upload a real photo of your car, not a screenshot, drawing or another image.": "هذه لا تبدو صورة سيارة. ارفع صورة حقيقية لسيارتك، لا لقطة شاشة أو رسمًا أو صورة أخرى.",
-    "Delete your account and all your data? ALL your numbers, cars and photos are deleted and the numbers are released.": "حذف حسابك وكل بياناتك؟ تُحذف كل أرقامك وسياراتك وصورك وتُحرَّر الأرقام."
+    "Delete your account and all your data? ALL your numbers, cars and photos are deleted and the numbers are released.": "حذف حسابك وكل بياناتك؟ تُحذف كل أرقامك وسياراتك وصورك وتُحرَّر الأرقام.",
+    "Payment not finished": "الدفع لم يكتمل",
+    "Release this number now": "حرّر هذا الرقم الآن",
+    "You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.": "تنتقل إلى صفحة كاشير الآمنة للدفع ثم تعود هنا. يُفعَّل رقمك تلقائيًا بعد تأكيد كاشير للدفع."
   },
   "fr": {
     "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -765,7 +768,7 @@
     "Privacy": "Confidentialité",
     "Delete my account and data": "Supprimer mon compte et mes données",
     "Reserved, not paid": "Réservé, non payé",
-    "Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.": "Le paiement par carte en ligne n'est pas encore activé. Contactez le club et votre numéro sera activé après confirmation du paiement.",
+    "Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.": "Le paiement par carte en ligne n'est pas encore activé. Contactez le club et votre numéro sera activé dès que le paiement est confirmé.",
     "Change password": "Changer le mot de passe",
     "Current password": "Mot de passe actuel",
     "New password (min 8 characters)": "Nouveau mot de passe (8 caractères minimum)",
@@ -863,7 +866,7 @@
     "How to print your sticker (material, size, QR rules)": "Comment imprimer votre sticker (matériau, taille, règles QR)",
     "Green = available. Red = taken or being paid for right now. Any number not in the lists below is Standard, US$12.": "Vert = disponible. Rouge = pris ou en cours de paiement. Tout numéro absent des listes ci-dessous est Standard, US$12.",
     "Waiting for payment": "En attente de paiement",
-    "After you pay, the club confirms the payment and your number is activated.": "Après votre paiement, le club le confirme et votre numéro est activé.",
+    "After you pay, the club confirms the payment and your number is activated.": "Après votre paiement, le club confirme et votre numéro est activé.",
     "Sell": "Vendre",
     "My profile": "Mon profil",
     "Sell my number": "Vendre mon numéro",
@@ -1211,6 +1214,9 @@
     "Photo limit reached": "Limite de photos atteinte",
     "This exact photo is already on the site. Please take a new photo of your own car.": "Cette photo exacte est déjà sur le site. Prenez une nouvelle photo de votre voiture.",
     "This does not look like a photo of a car. Upload a real photo of your car, not a screenshot, drawing or another image.": "Cela ne ressemble pas à une photo de voiture. Envoyez une vraie photo de votre voiture, pas une capture d'écran, un dessin ou une autre image.",
-    "Delete your account and all your data? ALL your numbers, cars and photos are deleted and the numbers are released.": "Supprimer votre compte et toutes vos données ? Tous vos numéros, voitures et photos sont supprimés et les numéros sont libérés."
+    "Delete your account and all your data? ALL your numbers, cars and photos are deleted and the numbers are released.": "Supprimer votre compte et toutes vos données ? Tous vos numéros, voitures et photos sont supprimés et les numéros sont libérés.",
+    "Payment not finished": "Paiement non terminé",
+    "Release this number now": "Libérer ce numéro maintenant",
+    "You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.": "Vous passez à la page sécurisée de Kashier pour payer, puis vous revenez ici. Votre numéro est activé automatiquement dès que Kashier confirme le paiement."
   }
 }
