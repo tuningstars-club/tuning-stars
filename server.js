@@ -511,24 +511,52 @@ setInterval(() => { try { const n = new Date().toISOString(); run('UPDATE member
 const srcLabel = s => s === 'review' ? '<span class="pill ok">Scored by Backfire Stars AI review</span>' : s === 'basic' ? '<span class="pill">Basic score (profile completeness, not AI)</span>' : '<span class="pill ok">AI-judged</span>';
 
 // ---------- payment ----------
-function kashierCfg() { // Payment Sessions API (test-api.kashier.io until KASHIER_MODE=live). Result is confirmed by webhook only, never by the browser redirect.
+let kashierGood = null, kashierLastErr = null; // which configured key pair Kashier accepts, learned from the first session that works
+function kashierPairs() { // every configured pair, in the order we prefer to try it. Never logs or returns the values themselves.
   const live = process.env.KASHIER_MODE === 'live';
-  const mid = process.env.KASHIER_MERCHANT_ID, key = (live && process.env.KASHIER_LIVE_API_KEY) || process.env.KASHIER_API_KEY, sec = (live && process.env.KASHIER_LIVE_SECRET_KEY) || process.env.KASHIER_SECRET_KEY; // live mode prefers the KASHIER_LIVE_* keys, so test keys stay in place until the switch
-  if (!mid || !key || !sec) return null;
-  return { mid, key, sec, api: process.env.KASHIER_API_BASE || (live ? 'https://api.kashier.io' : 'https://test-api.kashier.io') };
+  const api = process.env.KASHIER_API_BASE || (live ? 'https://api.kashier.io' : 'https://test-api.kashier.io');
+  const out = [], seen = new Set();
+  const add = (label, key, sec) => { if (!key || !sec) return; const sig = key + '\u0000' + sec; if (seen.has(sig)) return; seen.add(sig); out.push({ label, key, sec, api, mid: process.env.KASHIER_MERCHANT_ID }); };
+  if (live) { add('live', process.env.KASHIER_LIVE_API_KEY, process.env.KASHIER_LIVE_SECRET_KEY); add('base', process.env.KASHIER_API_KEY, process.env.KASHIER_SECRET_KEY); }
+  else { add('test', process.env.KASHIER_TEST_API_KEY, process.env.KASHIER_TEST_SECRET_KEY); add('live', process.env.KASHIER_LIVE_API_KEY, process.env.KASHIER_LIVE_SECRET_KEY); add('base', process.env.KASHIER_API_KEY, process.env.KASHIER_SECRET_KEY); }
+  return out;
 }
-async function kashierSession(order, m, email) { // creates a session, returns its sessionUrl; stores our unique payment ref on the order so the webhook can match it
-  const k = kashierCfg(); if (!k) return null;
-  const ref = 'TS' + order.id + '-' + crypto.randomBytes(3).toString('hex');
-  const r = await fetch(k.api + '/v3/payment/sessions', { method: 'POST', headers: { 'content-type': 'application/json', 'Authorization': k.sec, 'api-key': k.key }, body: JSON.stringify({
-    merchantId: k.mid, order: ref, amount: (+order.amount).toFixed(2), currency: 'USD', type: 'one-time', display: 'en',
-    expireAt: (m.status === 'reserved' && m.hold_until && Date.parse(m.hold_until) > Date.now() + 60e3 ? new Date(m.hold_until) : new Date(Date.now() + PAY_MIN * 60e3)).toISOString(), maxFailureAttempts: 3,
-    merchantRedirect: `${BASE}/me?paid=check`, serverWebhook: `${BASE}/api/webhooks/kashier`,
-    description: `Backfire Stars membership #${m.number}`, customer: { email: email || '', reference: String(m.id) } }) });
-  const b = await r.json().catch(() => null);
-  if (!r.ok || !b || !b.sessionUrl) { console.error('kashier session failed:', r.status, JSON.stringify(b).slice(0, 300)); return null; }
-  run('UPDATE orders SET ref=?, session_id=? WHERE id=?', ref, kashierSessionId(b), order.id);
-  return b.sessionUrl;
+function kashierCfg() { // the pair we use for session checks and webhook verification: the one that worked, else the preferred one
+  const pairs = kashierPairs(); if (!pairs.length) return null;
+  return (kashierGood && pairs.find(p => p.label === kashierGood)) || pairs[0];
+}
+function kashierDiag() { // metadata only, for /api/payments/status: no key material leaves the process
+  const pairs = kashierPairs();
+  return {
+    mode: process.env.KASHIER_MODE || 'test',
+    pairs: pairs.map(p => ({ label: p.label, api: p.api, apiKeyLength: String(p.key).length, secretLength: String(p.sec).length, apiKeyLooksPublishable: /^mid[-_]/.test(String(p.key)), secretLooksPublishable: /^mid[-_]/.test(String(p.sec)), apiKeyHasSpace: /\s/.test(String(p.key)), secretHasSpace: /\s/.test(String(p.sec)) })),
+    working: kashierGood, lastError: kashierLastErr
+  };
+}
+async function kashierSession(order, m, email) { // creates a session, returns its sessionUrl; tries every configured key pair until one is accepted
+  const pairs = kashierPairs(); if (!pairs.length) return null;
+  const ordered = kashierGood ? [...pairs].sort((a, b) => (a.label === kashierGood ? -1 : 0) - (b.label === kashierGood ? -1 : 0)) : pairs;
+  for (const k of ordered) {
+    const ref = 'TS' + order.id + '-' + crypto.randomBytes(3).toString('hex');
+    let r, b = null;
+    try {
+      r = await fetch(k.api + '/v3/payment/sessions', { method: 'POST', headers: { 'content-type': 'application/json', 'Authorization': k.sec, 'api-key': k.key }, body: JSON.stringify({
+        merchantId: k.mid || process.env.KASHIER_MERCHANT_ID, order: ref, amount: (+order.amount).toFixed(2), currency: 'USD', type: 'one-time', display: 'en',
+        expireAt: (m.status === 'reserved' && m.hold_until && Date.parse(m.hold_until) > Date.now() + 60e3 ? new Date(m.hold_until) : new Date(Date.now() + PAY_MIN * 60e3)).toISOString(), maxFailureAttempts: 3,
+        merchantRedirect: `${BASE}/me?paid=check`, serverWebhook: `${BASE}/api/webhooks/kashier`,
+        description: `Backfire Stars membership #${m.number}`, customer: { email: email || '', reference: String(m.id) } }) });
+      b = await r.json().catch(() => null);
+    } catch (e) { kashierLastErr = { label: k.label, status: 0, message: String(e.message || e).slice(0, 200), at: new Date().toISOString() }; console.error('kashier session request failed with pair', k.label, e.message); continue; }
+    if (r.ok && b && b.sessionUrl) {
+      kashierGood = k.label;
+      run('UPDATE orders SET ref=?, session_id=? WHERE id=?', ref, kashierSessionId(b), order.id);
+      console.log('kashier session created with key pair', k.label);
+      return b.sessionUrl;
+    }
+    kashierLastErr = { label: k.label, status: r.status, message: String((b && (b.message || b.error)) || '').slice(0, 200), at: new Date().toISOString() };
+    console.error('kashier session failed with pair', k.label, r.status, JSON.stringify(b).slice(0, 300));
+  }
+  return null;
 }
 function kashierSessionId(b) { // the session id from the create response, or out of its sessionUrl
   if (!b) return null;
@@ -1965,7 +1993,7 @@ route('GET', '/api/payments/status', async (c) => { // monitoring: paid orders, 
   const pend = q(`SELECT o.id, o.amount, o.ref, o.session_id, m.number, m.status mstatus FROM orders o JOIN members m ON m.id=o.member_id WHERE o.status='pending' AND o.session_id IS NOT NULL ORDER BY o.id DESC LIMIT 10`);
   const pending = [];
   for (const o of pend) { const st = await kashierSessionStatus(o); pending.push({ ...o, kashier: st }); }
-  jres(c.res, 200, { paid, pending, webhooks: q('SELECT at, result FROM webhook_log ORDER BY id DESC LIMIT 12'), mode: process.env.KASHIER_MODE || 'test' });
+  jres(c.res, 200, { paid, pending, webhooks: q('SELECT at, result FROM webhook_log ORDER BY id DESC LIMIT 12'), mode: process.env.KASHIER_MODE || 'test', kashier: kashierDiag() });
 });
 route('POST', '/api/review-scores', async (c) => {
   if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
