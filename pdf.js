@@ -222,7 +222,8 @@ function shadingFunction(stops, objNums, objects) {
 function stickerPdf(svg, layout) {
   const pageW = layout.pageWmm * PT, pageH = layout.pageHmm * PT;
   const f = layout.artWmm * PT / 600;
-  const tx = (pageW - 600 * f) / 2, ty = (pageH - 300 * f) / 2;
+  const bl = (layout.bleedMm || 0) * PT, slug = (layout.slugMm || 0) * PT;
+  const tx = (pageW - 600 * f) / 2, ty = bl ? slug + bl : (pageH - 300 * f) / 2;
   const M0 = [f, 0, 0, -f, tx, ty + 300 * f];
   const { ops, gradients, gradIds, images } = svgToOps(svg);
   let next = 10;
@@ -244,8 +245,9 @@ function stickerPdf(svg, layout) {
     shadingEntries.push(`/Sh${gradIds.indexOf(id)} ${n} 0 R`);
   }
   let caption = '';
-  if (layout.caption) caption = `q 0.45 0.45 0.45 rg BT /F1 9 Tf 1 0 0 1 ${num(tx)} ${num(ty - 8)} Tm (${escPdf(layout.caption)}) Tj ET Q `;
-  const content = `q ${M0.map(num).join(' ')} cm ${ops}Q ${caption}`;
+  if (layout.caption) caption = `q 0.2 0.2 0.2 rg BT /F1 ${bl ? 6 : 9} Tf 1 0 0 1 ${num(bl ? 8 : tx)} ${num(bl ? slug / 2 - 2 : ty - 8)} Tm (${escPdf(layout.caption)}) Tj ET Q `;
+  const bgRect = bl ? `q 0.039 0.165 0.4 rg ${num(tx - bl)} ${num(ty - bl)} ${num(600 * f + 2 * bl)} ${num(300 * f + 2 * bl)} re f Q ` : '';
+  const content = `${bgRect}q ${M0.map(num).join(' ')} cm ${ops}Q ${caption}`;
   const objs = [];
   objs.push([1, '<< /Type /Catalog /Pages 2 0 R >>']);
   objs.push([2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
