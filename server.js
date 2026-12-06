@@ -696,6 +696,7 @@ const PKGS = {
   registered: { add: 26, label: '3 vinyl stickers shipped by Egypt Post registered air mail (2 to 4 weeks)', short: 'SHIP x3 REGISTERED AIR MAIL' },
   ems: { add: 56, label: '3 vinyl stickers shipped by Egypt Post EMS express', short: 'SHIP x3 EMS EXPRESS' },
 };
+const pkgAdd = (k, list) => (k === 'registered' && list >= 1000 ? 0 : PKGS[k].add);
 const pkgKey = k => (PKGS[k] ? k : 'digital');
 const pkgBadge = mid => { const o = q1('SELECT pkg FROM orders WHERE member_id=? ORDER BY id DESC LIMIT 1', mid); const k = pkgKey(o && o.pkg); return k === 'digital' ? '<br><span class="pill">digital</span>' : `<br><span class="pill ok">${PKGS[k].short}</span>`; };
 function pkgNoteMe(m) {
@@ -872,10 +873,10 @@ route('GET', '/join', async (c) => {
   const code = (c.url.searchParams.get('code') || '').trim(), of = joinOffer(t.price, code, groupOf(n));
   const priceHtml = of.pct > 0 ? `<s class="mut">US$${locNum(t.price)}</s> <b>US$${locNum(money2(of.price))} / year</b> <span class="pill ok">${money2(of.pct)}% off</span>` : `<b>US$${locNum(t.price)} / year</b>`;
   const pk0 = pkgKey(c.url.searchParams.get('pkg')), errA = c.url.searchParams.get('err') === 'addr';
-  const sym = k => 'US$' + locNum(money2(of.price + PKGS[k].add));
+  const sym = k => 'US$' + locNum(money2(of.price + pkgAdd(k, t.price)));
   const card = (k, title, tag, lines) => `<label class="pk${pk0 === k ? ' on' : ''}"><input type="radio" name="pkg" value="${k}"${pk0 === k ? ' checked' : ''} onchange="pkSel()"><span class="pt">${tag}</span><span class="pp">${sym(k)}</span><span class="pn">${title}</span>${lines.map(x => `<span class="pl">${x}</span>`).join('')}</label>`;
-  const pkCards = card('digital', tr('Digital membership'), tr('PRINT IT YOURSELF'), [tr('Your number and your profile page.'), tr('A print-ready sticker file to download and print yourself at a local print shop. Print on vinyl, not paper.'), tr('Nothing is shipped.')])
-    + card('registered', tr('Number + 3 vinyl stickers'), tr('SHIPPED, REGISTERED AIR MAIL'), [tr('Your number and your profile page.'), tr('3 real vinyl stickers shipped from Egypt by Egypt Post registered air mail.'), tr('Delivery: 2 to 4 weeks.')])
+  const pkCards = card('digital', tr('Digital membership'), tr('PRINT IT YOURSELF'), [...(t.price >= 1000 ? [tr('Same price: you can still choose to print it yourself.')] : []), tr('Your number and your profile page.'), tr('A print-ready sticker file to download and print yourself at a local print shop. Print on vinyl, not paper.'), tr('Nothing is shipped.')])
+    + card('registered', tr('Number + 3 vinyl stickers'), tr('SHIPPED, REGISTERED AIR MAIL'), [...(t.price >= 1000 ? ['<b style="color:#ffc400">' + tr('Printing and shipping included in the price') + '</b>'] : []), tr('Your number and your profile page.'), tr('3 real vinyl stickers shipped from Egypt by Egypt Post registered air mail.'), tr('Delivery: 2 to 4 weeks.')])
     + card('ems', tr('Number + 3 vinyl stickers'), tr('SHIPPED, EMS EXPRESS (FASTER)'), [tr('Your number and your profile page.'), tr('3 real vinyl stickers shipped from Egypt by Egypt Post EMS express, faster than registered air mail.')]);
   const pkCss = '<style>.pks{display:grid;gap:10px;margin:12px 0}.pk{display:block;border:2px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;position:relative}.pk.on{border-color:#ffc400;background:rgba(255,196,0,.08)}.pk input{position:absolute;opacity:0}.pk .pt{display:block;font-size:12px;font-weight:900;letter-spacing:.5px;color:#ffc400}.pk .pp{display:block;font-size:34px;font-weight:900;font-style:italic}.pk .pn{display:block;font-weight:800;margin-bottom:4px}.pk .pl{display:block;font-size:14px;color:var(--mut)}</style>';
   const shipFields = `<div id="shipf" class="card" style="margin:10px 0"><h3 style="margin:0 0 6px">${tr('Delivery address (only for the shipped options)')}</h3>${errA ? `<p class="notice err">${tr('Enter your delivery address and city for the shipped options.')}</p>` : ''}<p class="mut" style="font-size:13px">${tr('Ship to')}: ${h(c.user.name || '')}${c.user.country ? ', ' + h(c.user.country) : ''}${c.user.phone ? ' - ' + h(c.user.phone) : ''}</p><label>${tr('Address')}</label><input name="ship_addr" maxlength="200"><label>${tr('City')}</label><input name="ship_city" maxlength="80"><label>${tr('Postal code')}</label><input name="ship_zip" maxlength="20"></div>`;
@@ -890,11 +891,11 @@ route('POST', '/join', async (c) => {
   for (const x of q(`SELECT id FROM members WHERE user_id=? AND status='reserved'`, c.user.id)) { run('DELETE FROM orders WHERE member_id=?', x.id); run('DELETE FROM members WHERE id=?', x.id); }
   if (carsOf(c.user.id).filter(x => x.status === 'active').length >= maxNumbers()) return redirect(c.res, '/me?limit=1');
   if (!(n >= 1 && n <= MAX_CARS) || numState(n) !== 'free') return redirect(c.res, '/numbers?n=' + n);
-  const t = tierOf(n); const hold = new Date(Date.now() + HOLD_MIN * 60e3).toISOString(); const of = joinOffer(t.price, f.code, groupOf(n)); let newId = 0; const total = money2(of.price + PKGS[pk].add);
+  const t = tierOf(n); const hold = new Date(Date.now() + HOLD_MIN * 60e3).toISOString(); const of = joinOffer(t.price, f.code, groupOf(n)); let newId = 0; const total = money2(of.price + pkgAdd(pk, t.price));
   try {
     run('DELETE FROM members WHERE number=? AND status=?', n, 'reserved');
     const r = run(`INSERT INTO members(user_id,number,price,token,hold_until,show_name) VALUES(?,?,?,?,?,?)`, c.user.id, n, of.price, crypto.randomBytes(12).toString('base64url'), hold, c.user.name.split(' ')[0]); newId = Number(r.lastInsertRowid); run('UPDATE users SET cur_member=? WHERE id=?', newId, c.user.id);
-    run('INSERT INTO orders(member_id,amount,discount_id,discount_pct,list_price,promo,pkg,pkg_addon) VALUES(?,?,?,?,?,?,?,?)', r.lastInsertRowid, total, of.d ? of.d.id : null, of.pct || 0, t.price, of.d ? (of.d.kind === 'code' ? 'code ' + of.d.code.toUpperCase() : of.d.name) : null, pk, PKGS[pk].add); seedMember(Number(r.lastInsertRowid), c.user.id); run('UPDATE members SET ship_addr=?,ship_city=?,ship_zip=? WHERE id=?', (f.ship_addr || '').trim().slice(0, 200), (f.ship_city || '').trim().slice(0, 80), (f.ship_zip || '').trim().slice(0, 20), Number(r.lastInsertRowid));
+    run('INSERT INTO orders(member_id,amount,discount_id,discount_pct,list_price,promo,pkg,pkg_addon) VALUES(?,?,?,?,?,?,?,?)', r.lastInsertRowid, total, of.d ? of.d.id : null, of.pct || 0, t.price, of.d ? (of.d.kind === 'code' ? 'code ' + of.d.code.toUpperCase() : of.d.name) : null, pk, pkgAdd(pk, t.price)); seedMember(Number(r.lastInsertRowid), c.user.id); run('UPDATE members SET ship_addr=?,ship_city=?,ship_zip=? WHERE id=?', (f.ship_addr || '').trim().slice(0, 200), (f.ship_city || '').trim().slice(0, 80), (f.ship_zip || '').trim().slice(0, 20), Number(r.lastInsertRowid));
   } catch (e) { return redirect(c.res, '/numbers?n=' + n); }
   if (total === 0 && newId) { activate(newId, 'discount', of.d ? (of.d.kind === 'code' ? 'code ' + of.d.code.toUpperCase() : of.d.name) : 'free'); return redirect(c.res, '/me'); } // 100% off: nothing to pay
   if (newId && kashierCfg()) { const o = q1(`SELECT * FROM orders WHERE member_id=? AND status='pending' ORDER BY id DESC LIMIT 1`, newId), nm = q1('SELECT * FROM members WHERE id=?', newId); if (o && nm) { try { const url = await kashierSession(o, nm, c.user.email); if (url) return redirect(c.res, url); } catch (e) { console.error('kashier session error:', e.message); } return redirect(c.res, '/me?payerr=1'); } }
@@ -1593,6 +1594,8 @@ Object.assign(T, {
   "Your order includes 3 vinyl stickers shipped by Egypt Post EMS express.": { ar: "طلبك يشمل 3 استيكرات فينيل تُشحن عبر البريد المصري بخدمة EMS السريعة.", fr: "Votre commande inclut 3 stickers vinyle expédiés par Egypt Post en EMS express." },
   "Your order includes 3 vinyl stickers shipped from Egypt by Egypt Post registered air mail. Delivery: 2 to 4 weeks.": { ar: "طلبك يشمل 3 استيكرات فينيل تُشحن من مصر بالبريد الجوي المسجل. مدة التوصيل: من 2 إلى 4 أسابيع.", fr: "Votre commande inclut 3 stickers vinyle expédiés depuis l\'Égypte par courrier aérien recommandé. Livraison : 2 à 4 semaines." },
   "Download PDF with 3 mm bleed (vinyl)": { ar: "تحميل PDF بهامش قص 3 مم (فينيل)", fr: "Télécharger le PDF avec 3 mm de fond perdu (vinyle)" },
+  "Printing and shipping included in the price": { ar: "الطباعة والشحن مشمولان في السعر", fr: "Impression et expédition incluses dans le prix" },
+  "Same price: you can still choose to print it yourself.": { ar: "نفس السعر: ويمكنك اختيار الطباعة بنفسك.", fr: "Même prix : vous pouvez toujours choisir d\'imprimer vous-même." },
   "Transfer my number": { ar: "نقل رقمي", fr: "Transférer mon numéro" },
   "Transfer a number": { ar: "نقل رقم", fr: "Transférer un numéro" },
   "Number to transfer": { ar: "الرقم اللي عايز تنقله", fr: "Numéro à transférer" },
