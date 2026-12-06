@@ -321,8 +321,54 @@ footer{background:rgba(0,0,0,.25)}
 h1.hero::after{display:none}h1.hero{font-size:32px;line-height:1.15}h1.hero .slg{display:block;text-wrap:balance}h1.hero .brand{display:block;margin-top:8px;font-size:.62em}a.ann,div.ann{font-size:14px;line-height:1.35}header .lang{direction:ltr}@media(max-width:640px){a.ann,div.ann{font-size:12px;padding:6px 10px!important;text-wrap:balance}}[dir=rtl] h1,[dir=rtl] h2,[dir=rtl] h3,[dir=rtl] .btn,[dir=rtl] button{letter-spacing:0}[dir=rtl] h1::after{transform:skewX(25deg)}
 @media(max-width:640px){h1.hero{font-size:25px}header{padding:10px 12px;gap:8px}header .logo{font-size:20px}header .lang{margin-inline-start:auto}h1{font-size:25px}h2{font-size:19px}main{padding:14px 10px 40px}.card{padding:14px}table{display:block;overflow-x:auto}.thumb{width:72px;height:56px}.score{font-size:28px}.btn,button{padding:10px 18px}}header .lang{display:flex;gap:6px;align-items:center;background:#0b1b33;border:1px solid var(--border);border-radius:999px;padding:4px}header .lang a.lng{font-size:14px;font-weight:700;padding:8px 12px;border-radius:999px;color:#cbd5e1;text-decoration:none;line-height:1}header .lang a.lng.on{background:#ffc400;color:#0a2a66}@media(max-width:640px){header .lang{gap:2px;padding:3px}header .lang a.lng{font-size:13px;padding:8px 9px}}@media(max-width:1100px){html[dir=ltr] header .burger{order:-1}html[dir=ltr] header .lang{order:0;margin-inline-start:0}html[dir=ltr] header .logo{order:1;margin-inline-start:auto}}
 `;
+
+// ---- Meta pixel + Conversions API. Dormant: with META_PIXEL_ID / META_CAPI_TOKEN unset nothing is sent and nothing is logged. ----
+const META_PIXEL = () => String(process.env.META_PIXEL_ID || '').trim();
+const META_TOKEN = () => String(process.env.META_CAPI_TOKEN || '').trim();
+const metaOn = () => /^\d{6,20}$/.test(META_PIXEL());
+const metaCapiOn = () => metaOn() && !!META_TOKEN();
+let META_LAST = null; // last server-side event, surfaced by /api/meta/status (never the token)
+let REQ_PATH = '/'; // current request path, set by the router, so page() can pick the right event
+function metaHead() {
+  if (!metaOn()) return '';
+  const id = JSON.stringify(META_PIXEL());
+  return `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init',${id});</script><noscript><img height="1" width="1" style="display:none" alt="" src="https://www.facebook.com/tr?id=${h(META_PIXEL())}&amp;ev=PageView&amp;noscript=1"/></noscript>`;
+}
+function metaEvent(name, params, eventId) {
+  if (!metaOn()) return '';
+  const opts = eventId ? `,${JSON.stringify({ eventID: String(eventId) })}` : '';
+  return `<script>if(window.fbq)window.fbq('track',${JSON.stringify(name)},${JSON.stringify(params || {})}${opts});</script>`;
+}
+function metaPageEvents() {
+  if (!metaOn()) return '';
+  const p = REQ_PATH || '/';
+  let out = metaEvent('PageView', {});
+  if (/^\/(numbers|pricing)/.test(p)) out += metaEvent('ViewContent', { content_name: 'Numbers and prices', content_category: 'Sticker', currency: 'USD' });
+  if (/^\/(join|signup)/.test(p)) out += metaEvent('InitiateCheckout', { content_name: 'Backfire Stars membership', content_category: 'Sticker', currency: 'USD' });
+  return out;
+}
+async function metaPurchase(order, m) {
+  if (!metaCapiOn() || !order) return;
+  const eventId = String(order.session_id || order.id || '');
+  if (!eventId) return;
+  const u = m ? q1('SELECT email, phone FROM users WHERE id=?', m.user_id) : null;
+  const userData = {};
+  if (u && u.email) userData.em = [crypto.createHash('sha256').update(String(u.email).trim().toLowerCase()).digest('hex')];
+  if (u && u.phone) userData.ph = [crypto.createHash('sha256').update(String(u.phone).replace(/\D/g, '')).digest('hex')];
+  const payload = { data: [{ event_name: 'Purchase', event_time: Math.floor(Date.now() / 1000), event_id: eventId, action_source: 'website', event_source_url: BASE + '/me', user_data: userData, custom_data: { currency: order.currency || 'USD', value: +order.amount || 0, contents: [{ id: String((m && m.number) || order.member_id || ''), quantity: 1, item_price: +order.amount || 0 }] } }] };
+  try {
+    const r = await fetch(`https://graph.facebook.com/v19.0/${encodeURIComponent(META_PIXEL())}/events?access_token=${encodeURIComponent(META_TOKEN())}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    const txt = await r.text();
+    META_LAST = { at: new Date().toISOString(), event: 'Purchase', event_id: eventId, value: +order.amount || 0, ok: r.ok, status: r.status };
+    if (!r.ok) console.error('meta capi failed:', r.status, txt.slice(0, 200));
+  } catch (e) {
+    META_LAST = { at: new Date().toISOString(), event: 'Purchase', event_id: eventId, ok: false, error: e.message };
+    console.error('meta capi error:', e.message);
+  }
+}
+
 function page(title, body, user, extra = '') {
-  return `<!doctype html><html lang="${L()}" dir="${L() === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a2a66"><meta name="description" content="Numbered QR car stickers for tuning fans. Pick your number, rate your car, climb the leaderboard and let anyone verify your sticker."><meta property="og:type" content="website"><meta property="og:site_name" content="Backfire Stars"><meta property="og:title" content="${h(title)} - Backfire Stars"><meta property="og:description" content="Your number. Your stars. Numbered QR car stickers for tuning fans: rate, rank and verify."><meta property="og:image" content="${BASE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${BASE}/og.png"><title>${h(title)} - Backfire Stars</title><style>${CSS}</style></head><body>
+  return `<!doctype html><html lang="${L()}" dir="${L() === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0a2a66"><meta name="description" content="Numbered QR car stickers for tuning fans. Pick your number, rate your car, climb the leaderboard and let anyone verify your sticker."><meta property="og:type" content="website"><meta property="og:site_name" content="Backfire Stars"><meta property="og:title" content="${h(title)} - Backfire Stars"><meta property="og:description" content="Your number. Your stars. Numbered QR car stickers for tuning fans: rate, rank and verify."><meta property="og:image" content="${BASE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${BASE}/og.png"><title>${h(title)} - Backfire Stars</title><style>${CSS}</style>${metaHead()}${metaPageEvents()}</head><body>
 ${announceBar()}<header><a class="logo" href="/">BACKFIRE <b>STARS</b> &#9733;</a><div class="lang" role="group" aria-label="Language">${langSwitch()}</div><button type="button" class="burger" id="bg" aria-label="Menu" aria-expanded="false" aria-controls="mn" onclick="var h=this.closest('header');var o=h.classList.toggle('open');this.setAttribute('aria-expanded',o)"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span>${tr('Menu')}</span></button><nav id="mn"><a class="nv" href="/">${ic('home')}<span>${tr('Home')}</span></a><a class="nv" href="/numbers">${ic('hash')}<span>${tr('Pick a number')}</span></a><a class="nv" href="/leaderboard">${ic('trophy')}<span>${tr('Leaderboard')}</span></a><a class="nv" href="/about">${({ en: 'What is Backfire Stars', ar: 'ما هو Backfire Stars', fr: "Qu'est-ce que Backfire Stars" })[L()] || 'What is Backfire Stars'}</a><a class="nv" href="/verify">${ic('scan')}<span>${tr('Verify a sticker')}</span></a>${user ? `<a class="nv" href="/me">${ic('car')}<span>${tr('My car')}</span></a>${q1(`SELECT 1 x FROM members WHERE user_id=? AND status='active'`, user.id) ? `<a class="nv" href="/sell">${ic('tag')}<span>${tr('Transfer')}</span></a><a class="nv" href="/me#invite">${ic('gift')}<span>${tr('Invite friends')}</span></a>` : ''}${isAdmin(user) ? `<a class="nv" href="/admin">${ic('gear')}<span>${tr('Admin')}</span></a>` : ''}<a class="nv sm" href="/profile">${tr('My profile')}</a><a class="nv sm" href="/password">${tr('Password')}</a><a class="nv sm" href="/logout">${tr('Log out')}</a>` : `<a class="nv" href="/login">${ic('user')}<span>${tr('Log in')}</span></a><a class="btn nv-join" href="/signup">${tr('Join')}</a>`}</nav></header><div class="chk"></div>
 <main>${promoBanner()}${body}</main><div class="chk"></div><footer style="text-align:center;color:var(--mut);padding:20px;font-size:13px">${t2('footer')}<br><a href="/terms">${tr('Terms & privacy')}</a> | <a href="/privacy">Privacy</a> | <a href="/contact">${tr('Contact us')}</a> | <a href="/faq">FAQ</a> | <a href="/ranking">How ranking works</a> | <a href="/print-guide">How to print your sticker</a> | <a href="/guide">${tr('Photo guide')}</a> | <a href="${mailLink()}">${tr('Contact:')} ${CONTACT_EMAIL}</a>${WA ? ` | <a href="${waLink()}">WhatsApp</a>` : ''}</footer>${extra}</body></html>`;
 }
@@ -580,6 +626,7 @@ async function confirmKashierOrder(order) { // idempotent: activate only when Ka
   if (st.status !== 'SUCCESS') return 'status ' + st.status;
   if (Math.abs(+st.amount - +order.amount) > 0.01 || String(st.currency) !== (order.currency || 'USD')) return `amount/currency mismatch (${st.amount} ${st.currency})`;
   activate(order.member_id, 'kashier', order.ref || order.session_id);
+  metaPurchase(order, q1('SELECT * FROM members WHERE id=?', order.member_id)).catch(() => {}); // Meta Purchase, same event_id as any browser copy
   return 'activated member ' + order.member_id + ' order ' + order.id;
 }
 const kashierCheckAt = new Map(); // order id -> last status check (a throttle, per process)
@@ -1995,6 +2042,10 @@ route('GET', '/api/payments/status', async (c) => { // monitoring: paid orders, 
   for (const o of pend) { const st = await kashierSessionStatus(o); pending.push({ ...o, kashier: st }); }
   jres(c.res, 200, { paid, pending, webhooks: q('SELECT at, result FROM webhook_log ORDER BY id DESC LIMIT 12'), mode: process.env.KASHIER_MODE || 'test', kashier: kashierDiag() });
 });
+
+route('GET', '/api/meta/status', async (c) => { // monitoring: are the Meta IDs set, and when did we last send an event (never the token)
+  jres(c.res, 200, { pixel_configured: metaOn(), capi_configured: metaCapiOn(), pixel_id_hint: metaOn() ? META_PIXEL().slice(0, 4) + '...' : null, last_event: META_LAST, note: metaOn() ? 'browser pixel active' : 'no META_PIXEL_ID set: the site sends nothing to Meta' });
+});
 route('POST', '/api/review-scores', async (c) => {
   if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
   let b; try { b = JSON.parse(await readBody(c.req)); } catch { return jres(c.res, 400, { error: 'bad json' }); }
@@ -2065,7 +2116,7 @@ http.createServer(async (req, res) => {
     { const ck = parseCookies(req).lang; als.enterWith({ lang: ['en', 'ar', 'fr'].includes(ck) ? ck : 'en' }); }
     if (req.method !== 'GET') res.on('finish', () => persist.schedule());
     trackVisit(req, url);
-    for (const r of routes) { if (r.method !== req.method) continue; const mt = r.re.exec(url.pathname); if (mt) { return await r.fn({ req, res, url, user, p: mt.groups || {} }); } }
+    for (const r of routes) { if (r.method !== req.method) continue; const mt = r.re.exec(url.pathname); if (mt) { REQ_PATH = url.pathname; return await r.fn({ req, res, url, user, p: mt.groups || {} }); } }
     html(res, page('Not found', '<h1>Page not found</h1><a href="/">Home</a>', user), 404);
   } catch (e) { console.error(e); if (!res.headersSent) html(res, '<h1>Something went wrong</h1>', 500); }
 }).listen(PORT, () => console.log('Backfire Stars on', PORT));
