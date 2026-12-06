@@ -402,7 +402,7 @@ function outline(str, x, y, size, fill, o = {}) {
   let k = adv, l = ls; if (o.maxW && w > o.maxW) { const f = o.maxW / w; k *= f; l *= f; w = o.maxW; }
   let cx = 0, d = '';
   for (const ch of str) { const g = GLY.g[ch]; if (g[1]) d += `<path transform="translate(${cx.toFixed(1)} 0) scale(1 -1)" d="${g[1]}"/>`; cx += g[0] + l / k; }
-  return `<g transform="translate(${x} ${y}) scale(${k.toFixed(5)})" fill="${fill}"${o.opacity ? ` opacity="${o.opacity}"` : ''}>${d}</g>`;
+  return `<g transform="translate(${o.mid ? (x - w / 2).toFixed(1) : x} ${y}) scale(${k.toFixed(5)})" fill="${fill}"${o.opacity ? ` opacity="${o.opacity}"` : ''}>${d}</g>`;
 }
 async function stickerSvg(m, forDownload, sizeKey, ov = {}) {
   const u = q1('SELECT name FROM users WHERE id=?', m.user_id);
@@ -1096,18 +1096,17 @@ async function shareCardSvg(m) {
   const car = carTitle(m).toUpperCase().slice(0, 34);
   const host = BASE.replace(/^https?:\/\//, '').toUpperCase();
   let st = await shareStickerSvg(m);
-  st = st.replace(/style="[^"]*"/, '').replace('<svg ', '<svg x="612" y="176" width="528" height="264" ');
+  st = st.replace(/style="[^"]*"/, '').replace('<svg ', '<svg x="190" y="30" width="820" height="410" ');
+  const ri = rankInfo(m);
   let chk = ''; for (const r of [0, 1]) for (let c = 0; c < 120; c++) if ((r + c) % 2 === 0) chk += `M${c * 10} ${r * 10}h10v10h-10z`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs><linearGradient id="scbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a2a66"/><stop offset="1" stop-color="#04112b"/></linearGradient></defs><rect width="1200" height="630" fill="url(#scbg)"/><rect y="610" width="1200" height="20" fill="#0a0a0a"/><path fill="#fff" transform="translate(0 610)" d="${chk}"/><rect x="600" y="164" width="552" height="288" rx="18" fill="none" stroke="#ffc400" stroke-width="3"/>${st}
-${outline('BACKFIRE STARS', 70, 106, 30, '#ffffff', { ls: 2, maxW: 430 })}
-${outline(num, 70, 272, 96, '#ffc400', { maxW: 490 })}
-${outline(car, 70, 344, 38, '#ffffff', { maxW: 500 })}
-${outline('SCAN IT TO SEE THE OWNER,', 70, 426, 24, '#cfd8ea', { ls: 1 })}
-${outline('THE CAR AND THE SCORE.', 70, 462, 24, '#cfd8ea', { ls: 1 })}
-${outline(host, 70, 562, 22, '#93a7c6', { ls: 1, maxW: 500 })}</svg>`;
+  const line = ri ? `${num}   ${ri.score} / 1000   RANK #${ri.rank}` : num;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs><linearGradient id="scbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a2a66"/><stop offset="1" stop-color="#04112b"/></linearGradient></defs><rect width="1200" height="630" fill="url(#scbg)"/><rect y="610" width="1200" height="20" fill="#0a0a0a"/><path fill="#fff" transform="translate(0 610)" d="${chk}"/>${st}
+${outline(line, 600, 522, 64, '#ffc400', { mid: 1, maxW: 1080 })}
+${outline(car, 600, 572, 30, '#ffffff', { mid: 1, maxW: 900 })}
+${outline(host, 1170, 40, 18, '#93a7c6', { ls: 1, maxW: 300, mid: 0 })}</svg>`;
 }
 async function shareCardPng(m) {
-  const key = [m.number, m.make, m.model, m.year, m.country, m.sticker_name, m.show_name, (q1('SELECT overall FROM ratings WHERE member_id=?', m.id) || {}).overall].join('|');
+  const key = [m.number, m.make, m.model, m.year, m.country, m.sticker_name, m.show_name, (q1('SELECT overall FROM ratings WHERE member_id=?', m.id) || {}).overall, 'v2', (rankInfo(m) || {}).rank].join('|');
   const hit = shareCache.get(m.token);
   if (hit && hit.key === key) return hit.png;
   const png = svgToPng(await shareCardSvg(m), 1200, 630, 2);
@@ -1122,11 +1121,18 @@ route('GET', '/share/:token.png', async (c) => {
   c.res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'public,max-age=3600' });
   c.res.end(png);
 });
-const SAVE_CARD_JS = "/*SAVE_CARD_START*/\nasync function saveCard(){\n  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;\n  var g=cv.getContext('2d');\n  function load(src){return new Promise(function(r,j){var i=new Image();i.onload=function(){r(i)};i.onerror=j;i.src=src;});}\n  function rr(x,y,w,h,rad){g.beginPath();if(g.roundRect){g.roundRect(x,y,w,h,rad);}else{g.rect(x,y,w,h);}g.closePath();}\n  var grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#0a2a66');grd.addColorStop(1,'#04112b');\n  g.fillStyle=grd;g.fillRect(0,0,W,H);\n  g.textBaseline='alphabetic';g.textAlign='left';g.font='italic 900 62px Arial,Helvetica,sans-serif';\n  var a='BACKFIRE ',b='STARS',wa=g.measureText(a).width,wb=g.measureText(b).width,x0=(W-(wa+wb))/2;\n  g.fillStyle='#ffffff';g.fillText(a,x0,176);g.fillStyle='#ffc400';g.fillText(b,x0+wa,176);\n  if(CARD.photo){\n    try{\n      var car=await load(CARD.photo),pw=900,ph=620,px=(W-pw)/2,py=240;\n      g.save();rr(px,py,pw,ph,28);g.clip();\n      var sc=Math.max(pw/car.width,ph/car.height),sw=car.width*sc,sh=car.height*sc;\n      g.drawImage(car,px+(pw-sw)/2,py+(ph-sh)/2,sw,sh);g.restore();\n      g.strokeStyle='rgba(255,196,0,.85)';g.lineWidth=4;rr(px,py,pw,ph,28);g.stroke();\n    }catch(e){}\n  }\n  g.textAlign='center';g.fillStyle='#ffc400';g.font='italic 900 150px Arial,Helvetica,sans-serif';\n  g.fillText(CARD.num,W/2,1040);\n  g.fillStyle='#ffffff';g.font='italic 900 56px Arial,Helvetica,sans-serif';\n  g.fillText(CARD.car,W/2,1122);\n  try{\n    var svg=await (await fetch(CARD.sticker)).text();\n    svg=svg.replace(/style=\"[^\"]*\"/,'width=\"920\" height=\"460\"');\n    var url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),st=await load(url);\n    g.drawImage(st,(W-920)/2,1180,920,460);URL.revokeObjectURL(url);\n  }catch(e){}\n  var sq=36;\n  for(var i=0;i*sq<W;i++){for(var j=0;j<2;j++){g.fillStyle=((i+j)%2===0)?'#ffffff':'#000000';g.fillRect(i*sq,H-(2-j)*sq,sq,sq);}}\n  g.fillStyle='#93a7c6';g.font='900 34px Arial,Helvetica,sans-serif';g.textAlign='center';\n  g.fillText(CARD.host,W/2,H-120);\n  cv.toBlob(function(bl){var l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='backfire-stars-'+CARD.num.replace('#','')+'.png';l.click();},'image/png');\n}\n/*SAVE_CARD_END*/\n";
-function shareRow(m) {
+const SAVE_CARD_JS = "/*SAVE_CARD_START*/\nasync function saveCard(){\n  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;\n  var g=cv.getContext('2d');\n  function load(src){return new Promise(function(r,j){var i=new Image();i.onload=function(){r(i)};i.onerror=j;i.src=src;});}\n  var grd=g.createLinearGradient(0,0,0,H);grd.addColorStop(0,'#0a2a66');grd.addColorStop(1,'#04112b');\n  g.fillStyle=grd;g.fillRect(0,0,W,H);\n  if(CARD.photo){\n    try{\n      var car=await load(CARD.photo),sc=Math.max(W/car.width,(H*0.55)/car.height),sw=car.width*sc,sh=car.height*sc;\n      g.save();g.beginPath();g.rect(0,0,W,H*0.55);g.clip();g.globalAlpha=0.28;g.drawImage(car,(W-sw)/2,(H*0.55-sh)/2,sw,sh);g.restore();\n      var fd=g.createLinearGradient(0,H*0.3,0,H*0.58);fd.addColorStop(0,'rgba(4,17,43,0)');fd.addColorStop(1,'rgba(4,17,43,1)');\n      g.fillStyle=fd;g.fillRect(0,H*0.3,W,H*0.28);\n    }catch(e){}\n  }\n  g.textBaseline='alphabetic';g.textAlign='left';g.font='italic 900 62px Arial,Helvetica,sans-serif';\n  var a='BACKFIRE ',b='STARS',wa=g.measureText(a).width,wb=g.measureText(b).width,x0=(W-(wa+wb))/2;\n  g.fillStyle='#ffffff';g.fillText(a,x0,170);g.fillStyle='#ffc400';g.fillText(b,x0+wa,170);\n  try{\n    var svg=await (await fetch(CARD.sticker)).text();\n    svg=svg.replace(/style=\"[^\"]*\"/,'width=\"1000\" height=\"500\"');\n    var url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'})),st=await load(url);\n    g.shadowColor='rgba(0,0,0,.55)';g.shadowBlur=40;g.shadowOffsetY=16;\n    g.drawImage(st,40,330,1000,500);g.shadowColor='transparent';URL.revokeObjectURL(url);\n  }catch(e){}\n  g.textAlign='center';g.fillStyle='#ffc400';g.font='italic 900 150px Arial,Helvetica,sans-serif';\n  g.fillText(CARD.num,W/2,1030);\n  g.fillStyle='#ffffff';g.font='italic 900 54px Arial,Helvetica,sans-serif';\n  g.fillText(CARD.car,W/2,1110,W-80);\n  if(CARD.score){\n    g.fillStyle='#ffffff';g.font='italic 900 96px Arial,Helvetica,sans-serif';\n    g.fillText(CARD.score+' / 1000',W/2,1290);\n    g.fillStyle='#ffc400';g.font='italic 900 60px Arial,Helvetica,sans-serif';\n    g.fillText('RANK #'+CARD.rank,W/2,1380);\n  }\n  var sq=36;\n  for(var i=0;i*sq<W;i++){for(var j=0;j<2;j++){g.fillStyle=((i+j)%2===0)?'#ffffff':'#000000';g.fillRect(i*sq,H-(2-j)*sq,sq,sq);}}\n  g.fillStyle='#93a7c6';g.font='900 34px Arial,Helvetica,sans-serif';g.textAlign='center';\n  g.fillText(CARD.host,W/2,H-120);\n  cv.toBlob(function(bl){var l=document.createElement('a');l.href=URL.createObjectURL(bl);l.download='backfire-stars-'+CARD.num.replace('#','')+'.png';l.click();},'image/png');\n}\n/*SAVE_CARD_END*/\n";
+function rankInfo(m) {
+  const rt = q1('SELECT * FROM ratings WHERE member_id=?', m.id); if (!rt) return null;
+  const b = rt.source === 'basic' ? 1 : 0;
+  const r = q1(`SELECT count(*)+1 n FROM members m JOIN ratings r ON r.member_id=m.id WHERE m.status='active' AND m.hidden=0 AND m.id<>? AND ((r.source='basic') < ? OR ((r.source='basic') = ? AND r.overall>?))`, m.id, b, b, rt.overall);
+  return { score: (+rt.overall).toFixed(1), rank: r ? r.n : 1 };
+}
+function shareRow(m, viewer) {
+  if (!viewer || viewer.id !== m.user_id) return '';
   const url = `${BASE}/v/${m.token}`;
   const cp = m.cover_photo || (q1('SELECT id FROM photos WHERE member_id=? AND mod_id IS NULL ORDER BY id LIMIT 1', m.id) || {}).id;
-  const card = { token: m.token, num: fmtNum(m.number), car: carTitle(m).toUpperCase(), photo: cp ? `${BASE}/img/${cp}` : '', sticker: `/sticker/${m.token}.svg?size=30x15`, host: BASE.replace(/^https?:\/\//, '').toUpperCase() };
+  const card = { token: m.token, num: fmtNum(m.number), car: carTitle(m).toUpperCase(), photo: cp ? `${BASE}/img/${cp}` : '', sticker: `/sticker/${m.token}.svg?size=30x15`, host: BASE.replace(/^https?:\/\//, '').toUpperCase(), ...(rankInfo(m) || {}) };
   const enc = encodeURIComponent(url);
   const line = encodeURIComponent(`${fmtNum(m.number)} ${carTitle(m)} - Backfire Stars`);
   const B = 'style="padding:6px 12px;font-size:13px;text-decoration:none"';
@@ -1152,7 +1158,7 @@ route('GET', '/v/:token', async (c) => {
 ${contactCard(m)}
 ${rt ? `<div class="card"><h2>${tr('Rating')} ${srcLabel(rt.source)}</h2><div class="score">${sc(rt.overall)}/1000 <span class="mut" style="font-size:16px">${tr('Rank')} #${rank}</span> <span style="color:#ffc400;font-size:18px">${starsHtml(rt.overall)}</span></div><p>${h(rt.summary)}</p></div>` : ''}
 <div class="card"><h2>${tr('Modifications')} (${mods.length})</h2>${mods.map(x => `<div style="border-top:1px solid var(--line);padding:10px 0"><b>${h(x.title)}</b> <span class="pill">${h(x.category)}</span> ${x.score != null ? `<span class="pill ok">${x.score}/100</span>` : ''}<br><span class="mut">${h(x.description)}</span>${x.reason ? `<br><i>${h(x.reason)}</i>` : ''}<div>${q('SELECT id,created FROM photos WHERE mod_id=?', x.id).map(p => `<img class="thumb" src="${thumbUrl(p)}">`).join(' ')}</div></div>`).join('') || `<p class="mut">${tr('None listed.')}</p>`}</div>
-${reportForm(tr('Does this sticker look wrong or was it sold to you by someone else?'), m)}${shareRow(m)}`, c.user, '', { title: `${fmtNum(m.number)} ${carTitle(m)} - Backfire Stars`, desc: `Genuine Backfire Stars sticker ${fmtNum(m.number)}. Scan the QR to check the sticker and see the car, the owner and the score.`, image: `${BASE}/share/${m.token}.png`, url: `${BASE}/v/${m.token}` }));
+${reportForm(tr('Does this sticker look wrong or was it sold to you by someone else?'), m)}${shareRow(m, c.user)}`, c.user, '', { title: `${fmtNum(m.number)} ${carTitle(m)} - Backfire Stars`, desc: `Genuine Backfire Stars sticker ${fmtNum(m.number)}. Scan the QR to check the sticker and see the car, the owner and the score.`, image: `${BASE}/share/${m.token}.png`, url: `${BASE}/v/${m.token}` }));
 });
 const reportForm = (t, m, ok) => `<details${ok ? ' open' : ''} style="margin-top:22px"><summary class="mut" style="cursor:pointer;font-size:13px">${tr('Report a fake')}</summary><div class="card"><h2>${tr('Report a fake')}</h2><p class="mut">${h(t) || tr('Tell us what you saw.')}</p>${ok ? msg('Thank you. Your report was received.') : ''}<form method="post" action="/report"><input type="hidden" name="number" value="${m ? m.number : ''}"><label>${tr('What happened?')}</label><textarea name="message" required maxlength="800" rows="3"></textarea><label>${tr('Your contact (optional, private)')}</label><input name="contact" maxlength="80"><button class="alt">${tr('Send report')}</button></form></div></details>`;
 route('POST', '/report', async (c) => {
