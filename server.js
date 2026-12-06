@@ -1102,8 +1102,7 @@ async function shareCardSvg(m) {
   const line = ri ? `${num}   ${ri.score} / 1000   RANK #${ri.rank}` : num;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630"><defs><linearGradient id="scbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a2a66"/><stop offset="1" stop-color="#04112b"/></linearGradient></defs><rect width="1200" height="630" fill="url(#scbg)"/><rect y="610" width="1200" height="20" fill="#0a0a0a"/><path fill="#fff" transform="translate(0 610)" d="${chk}"/>${st}
 ${outline(line, 600, 522, 64, '#ffc400', { mid: 1, maxW: 1080 })}
-${outline(car, 600, 572, 30, '#ffffff', { mid: 1, maxW: 900 })}
-${outline(host, 1170, 40, 18, '#93a7c6', { ls: 1, maxW: 300, mid: 0 })}</svg>`;
+${outline(car, 600, 572, 30, '#ffffff', { mid: 1, maxW: 900 })}</svg>`;
 }
 async function shareCardPng(m) {
   const key = [m.number, m.make, m.model, m.year, m.country, m.sticker_name, m.show_name, (q1('SELECT overall FROM ratings WHERE member_id=?', m.id) || {}).overall, 'v2', (rankInfo(m) || {}).rank].join('|');
