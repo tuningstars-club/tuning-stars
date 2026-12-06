@@ -247,7 +247,8 @@ function stickerPdf(svg, layout) {
   let caption = '';
   if (layout.caption) caption = `q 0.2 0.2 0.2 rg BT /F1 ${bl ? 6 : 9} Tf 1 0 0 1 ${num(bl ? 8 : tx)} ${num(bl ? slug / 2 - 2 : ty - 8)} Tm (${escPdf(layout.caption)}) Tj ET Q `;
   const bgRect = bl ? `q 0.039 0.165 0.4 rg ${num(tx - bl)} ${num(ty - bl)} ${num(600 * f + 2 * bl)} ${num(300 * f + 2 * bl)} re f Q ` : '';
-  const content = `${bgRect}q ${M0.map(num).join(' ')} cm ${ops}Q ${caption}`;
+  const clip = bl ? `${num(tx - bl)} ${num(ty - bl)} ${num(600 * f + 2 * bl)} ${num(300 * f + 2 * bl)} re W n ` : '';
+  const content = `${bgRect}q ${clip}${M0.map(num).join(' ')} cm ${ops}Q ${caption}`;
   const objs = [];
   objs.push([1, '<< /Type /Catalog /Pages 2 0 R >>']);
   objs.push([2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>']);
