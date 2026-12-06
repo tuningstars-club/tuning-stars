@@ -49,6 +49,18 @@ const REGION_PRICE = {
   Asia: { reg: 30, ems: 65, origin: 'Saudi Arabia' },
 };
 const DEFAULT_ORIGIN = 'Egypt';
+// Destinations the origin postal service cannot reach, so we never take an order we cannot fulfil.
+// Confirmed: Saudi Post does not serve Israel, Iran or Syria. Anything else the owner confirms as
+// unserved is added here; the destination then simply falls out of the shipping list and keeps the digital tier.
+const NOT_SERVED = {
+  'Saudi Arabia': ['Israel', 'Iran', 'Syria'],
+  Egypt: [],
+};
+const served = country => {
+  const origin = ORIGIN_OF_REGION[REGION_OF[country]];
+  if (!origin) return false;
+  return !(NOT_SERVED[origin] || []).includes(country);
+};
 
 const regionOf = country => REGION_OF[country] || null;
 const originOf = country => ORIGIN_OF_REGION[REGION_OF[country]] || DEFAULT_ORIGIN;
@@ -67,4 +79,4 @@ const addOf = (k, list, country) => {
   if (k === 'ems') return r.ems;
   return null;
 };
-module.exports = { AFRICA, EUROPE, GULF, ASIA, REGION_OF, ORIGIN_OF_REGION, REGION_PRICE, DEFAULT_ORIGIN, regionOf, originOf, expressOk, addOf, ORIGIN_BY_COUNTRY };
+module.exports = { AFRICA, EUROPE, GULF, ASIA, REGION_OF, ORIGIN_OF_REGION, REGION_PRICE, NOT_SERVED, DEFAULT_ORIGIN, regionOf, originOf, expressOk, addOf, served, ORIGIN_BY_COUNTRY };

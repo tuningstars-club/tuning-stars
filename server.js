@@ -49,7 +49,7 @@ for (const col of ['show_phone INTEGER DEFAULT 0', 'show_email INTEGER DEFAULT 0
 try { db.exec('ALTER TABLE members ADD COLUMN print_size TEXT'); } catch (e) { /* exists */ }
 for (const sql of ['ALTER TABLE bids ADD COLUMN contact TEXT', 'ALTER TABLE users ADD COLUMN country TEXT', 'ALTER TABLE users ADD COLUMN avatar BLOB', 'ALTER TABLE users ADD COLUMN car_photo BLOB', 'ALTER TABLE members ADD COLUMN show_avatar INTEGER DEFAULT 0', 'ALTER TABLE photos ADD COLUMN hash TEXT']) { try { db.exec(sql); } catch (e) { /* exists */ } }
 const COUNTRIES = JSON.parse(fs.readFileSync(path.join(__dirname, 'countries.json'), 'utf8'));
-const { originOf, ORIGIN_BY_COUNTRY, DEFAULT_ORIGIN, REGION_OF, REGION_PRICE, expressOk, addOf } = require('./regions.js');
+const { originOf, ORIGIN_BY_COUNTRY, DEFAULT_ORIGIN, REGION_OF, REGION_PRICE, expressOk, addOf, served } = require('./regions.js');
 const { DIAL } = require('./dialcodes.js');
 const ORIGIN_NAMES = { Egypt: { ar: 'مصر', fr: 'Égypte' }, 'Saudi Arabia': { ar: 'السعودية', fr: 'Arabie saoudite' } };
 const originLabel = o => (ORIGIN_NAMES[o] || {})[L()] || o;
@@ -702,7 +702,7 @@ const PKGS = {
 };
 const pkgAdd = (k, list, country) => { const a = addOf(k, list, country); return a == null ? 0 : a; };
 const SHIP_ONLY = (process.env.SHIP_COUNTRIES || '').split('|').map(x => x.trim()).filter(Boolean); // empty = ship to every country in the list
-const shipsTo = cn => COUNTRIES.includes(cn) && !!REGION_PRICE[REGION_OF[cn]] && (!SHIP_ONLY.length || SHIP_ONLY.includes(cn));
+const shipsTo = cn => COUNTRIES.includes(cn) && !!REGION_PRICE[REGION_OF[cn]] && served(cn) && (!SHIP_ONLY.length || SHIP_ONLY.includes(cn));
 const shipBlockOf = f => ({ name: (f.ship_name || '').trim().slice(0, 80), line1: (f.ship_line1 || '').trim().slice(0, 160), line2: (f.ship_line2 || '').trim().slice(0, 160), landmark: (f.ship_landmark || '').trim().slice(0, 120), city: (f.ship_city || '').trim().slice(0, 80), state: (f.ship_state || '').trim().slice(0, 80), country: (f.ship_country || '').trim().slice(0, 60), zip: (f.ship_zip || '').trim().slice(0, 20), phone: (((f.ship_cc || '').trim() + ' ' + (f.ship_local || '').trim()).trim()).slice(0, 30), cc: (f.ship_cc || '').trim(), local: (f.ship_local || '').trim() });
 function shipErr(b) {
   if (!b.name || !b.line1 || !b.city || !b.state || !b.country) return 'addr';
