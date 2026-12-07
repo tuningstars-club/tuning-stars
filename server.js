@@ -175,6 +175,7 @@ const T = {
   'Renewal': { ar: 'التجديد', fr: 'Renouvellement' },
   'Numbers': { ar: 'الأرقام', fr: 'Numéros' },
   'contact page': { ar: 'صفحة التواصل', fr: 'la page de contact' },
+  'password help': { ar: 'مساعدة كلمة المرور', fr: 'aide sur le mot de passe' },
   'Your name': { ar: 'اسمك', fr: 'Votre nom' },
   'Your email': { ar: 'إيميلك', fr: 'Votre email' },
   'Your sticker number (optional)': { ar: 'رقم استيكرك (اختياري)', fr: 'Votre numéro de sticker (facultatif)' },
