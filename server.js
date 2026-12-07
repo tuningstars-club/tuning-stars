@@ -120,6 +120,17 @@ const tier2Price = () => getSet('tier2_price', 25);
 const stdPrice = () => getSet('standard_price', 12);
 const addYear = d => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString(); };
 const isExpired = m => !!(m.expires_at && m.expires_at < new Date().toISOString());
+if (!q1(`SELECT 1 FROM settings WHERE key='demo_purged_v2'`)) {
+  let demoN2 = 0;
+  for (const m of q('SELECT id, user_id FROM members WHERE number IN (48272,48273,48275)')) {
+    for (const t of ['photos', 'mods', 'ratings', 'orders', 'transfers', 'reports', 'adjustments']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id);
+    run('DELETE FROM members WHERE id=?', m.id);
+    if (m.user_id && !q1('SELECT 1 x FROM members WHERE user_id=?', m.user_id)) run('DELETE FROM users WHERE id=?', m.user_id);
+    demoN2++;
+  }
+  run(`INSERT INTO settings(key,value) VALUES('demo_purged_v2',?)`, String(demoN2));
+  console.log('demo purge v2: removed ' + demoN2 + ' demo cars');
+}
 if (!q1(`SELECT 1 FROM settings WHERE key='demo_purged_v1'`)) {
   let demoN = 0; for (const r of q('SELECT id FROM members WHERE is_seed=1')) if (seedDelete(r.id)) demoN++;
   run(`INSERT INTO settings(key,value) VALUES('demo_purged_v1',?)`, String(demoN));
