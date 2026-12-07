@@ -177,7 +177,7 @@ const T = {
   'terms_rights': { ar: 'يمكنك أن تطلب رؤية بياناتك أو تصحيحها أو حذفها، وسحب الموافقة، والاعتراض على المعالجة. احذف حسابك وكل بياناتك بنفسك من صفحة "سيارتي" ("حذف حسابي وبياناتي"). ولأي شيء آخر استخدم صفحة التواصل الموجودة في أسفل الموقع.', fr: 'Vous pouvez demander à voir, corriger ou supprimer vos données, retirer votre consentement et vous opposer au traitement. Supprimez vous-même votre compte et toutes vos données depuis la page « Ma voiture » (« Supprimer mon compte et mes données »). Pour tout le reste, utilisez la page de contact liée en bas de page.' },
   'member_since': { ar: 'عضو باكفاير ستارز منذ %D. رقم %T.', fr: 'Membre Backfire Stars depuis %D. Numéro %T.' },
   'Standard': { ar: 'عادي', fr: 'Standard' },
-  'AI-judged': { ar: 'بتقييم الذكاء الاصطناعي', fr: 'noté par IA' },
+  'AI-judged': { ar: 'بالذكاء الاصطناعي', fr: 'noté par IA' },
   'Not done': { ar: 'لم يتم', fr: 'Pas encore fait' },
   'Your number is already active and shows GENUINE. Upload a photo of you next to your car to also get the Verified badge.': { ar: 'رقمك نشط بالفعل ويظهر كأصلي. ارفع صورة لك بجانب سيارتك لتحصل أيضًا على شارة موثّق.', fr: 'Votre numéro est déjà actif et apparaît comme authentique. Ajoutez une photo de vous à côté de votre voiture pour obtenir aussi le badge Vérifié.' },
   'contact page': { ar: 'صفحة التواصل', fr: 'la page de contact' },
