@@ -120,6 +120,18 @@ const tier2Price = () => getSet('tier2_price', 25);
 const stdPrice = () => getSet('standard_price', 12);
 const addYear = d => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString(); };
 const isExpired = m => !!(m.expires_at && m.expires_at < new Date().toISOString());
+if (!q1(`SELECT 1 FROM settings WHERE key='demo_purged_v3'`)) {
+  let demoN3 = 0;
+  for (const m of q('SELECT id, user_id FROM members WHERE number IN (48272,48273,48275) OR is_seed=1')) {
+    for (const t of ['photos', 'mods', 'ratings', 'orders', 'transfers', 'reports', 'adjustments']) { try { run(`DELETE FROM ${t} WHERE member_id=?`, m.id); } catch (e) { /* table not created yet */ } }
+    run('DELETE FROM members WHERE id=?', m.id);
+    if (m.user_id && !q1('SELECT 1 x FROM members WHERE user_id=?', m.user_id)) run('DELETE FROM users WHERE id=?', m.user_id);
+    demoN3++;
+  }
+  run(`INSERT INTO settings(key,value) VALUES('demo_purged_v3',?)`, String(demoN3));
+  console.log('demo purge v3: removed ' + demoN3 + ' demo cars');
+  persist.snapshot().then(r => console.log('demo purge snapshot:', r)).catch(e => console.error('demo purge snapshot failed:', e.message));
+}
 if (!q1(`SELECT 1 FROM settings WHERE key='legacy_v2'`)) {
   for (const m of q(`SELECT id,paid_at FROM members WHERE status='active' AND expires_at IS NULL`)) run('UPDATE members SET expires_at=? WHERE id=?', addYear(m.paid_at || new Date().toISOString()), m.id);
   run(`UPDATE users SET verified=1, verify_status='verified' WHERE id IN (SELECT user_id FROM members WHERE status='active') AND coalesce(verified,0)=0`);
