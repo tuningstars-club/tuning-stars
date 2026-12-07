@@ -127,24 +127,6 @@ if (!q1(`SELECT 1 FROM settings WHERE key='legacy_v2'`)) {
   run(`UPDATE users SET verified=1, verify_status='verified' WHERE id IN (SELECT user_id FROM members WHERE status='active') AND coalesce(verified,0)=0`);
   run(`INSERT INTO settings(key,value) VALUES('legacy_v2','1')`);
 }
-console.log('members on boot: ' + JSON.stringify(q(`SELECT m.id, m.number, coalesce(u.email,'') email FROM members m LEFT JOIN users u ON u.id=m.user_id`)));
-// one-time: remove the two fake demo rows, matched only on their exact addresses (never by number or name)
-if (!q1(`SELECT 1 FROM settings WHERE key='demo_rows_cleared2'`)) {
-  const demoEmails = ['karim.adel92@example.com', 'karim.adel@karimadel.com'];
-  let cleared = 0;
-  for (const email of demoEmails) {
-    for (const m of q(`SELECT m.id, m.user_id FROM members m JOIN users u ON u.id=m.user_id WHERE lower(u.email)=?`, email)) {
-      for (const t of ['photos', 'mods', 'ratings', 'orders', 'transfers', 'reports', 'adjustments']) { try { run(`DELETE FROM ${t} WHERE member_id=?`, m.id); } catch (e) { /* table created later in boot */ } }
-      run('DELETE FROM members WHERE id=?', m.id);
-      if (m.user_id && !q1('SELECT 1 x FROM members WHERE user_id=?', m.user_id)) run('DELETE FROM users WHERE id=?', m.user_id);
-      cleared++;
-    }
-    for (const u of q(`SELECT id FROM users WHERE lower(email)=?`, email)) if (!q1('SELECT 1 FROM members WHERE user_id=?', u.id)) run('DELETE FROM users WHERE id=?', u.id);
-  }
-  run(`INSERT INTO settings(key,value) VALUES('demo_rows_cleared2',?)`, String(cleared));
-  console.log('demo cleanup: removed ' + cleared + ' fake member rows');
-  persist.snapshot(true).then(() => console.log('demo cleanup: snapshot written')).catch(e => console.error('demo cleanup: snapshot failed: ' + e.message));
-}
 const { AsyncLocalStorage } = require('async_hooks');
 const als = new AsyncLocalStorage();
 const L = () => als.getStore()?.lang || 'en';
