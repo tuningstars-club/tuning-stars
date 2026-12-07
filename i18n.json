@@ -746,7 +746,8 @@
   "Choose what happens to the car on this number: it can go to the new owner with the number, move to another number you hold, or be deleted. The number and the sticker keep working, and its QR code shows the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": "اختر ما يحدث للسيارة على هذا الرقم: أن تنتقل إلى المالك الجديد مع الرقم، أو إلى رقم آخر من أرقامك، أو أن تُحذف. يبقى الرقم والملصق صالحين للعمل، ويعرض رمز QR المالك الجديد. يؤكد الطرفان برمز يُرسل إلى بريد كل منهما، وكل خطوة مسجلة لدى النادي.",
   "No cars rated yet": "لا توجد سيارات مقيَّمة بعد",
   "No car has been rated yet.": "لم تُقيَّم أي سيارة بعد.",
-  "No car has been rated here yet.": "لم تُقيَّم أي سيارة هنا بعد."
+  "No car has been rated here yet.": "لم تُقيَّم أي سيارة هنا بعد.",
+  "Numbers 12-100": "الأرقام 12-100"
  },
  "fr": {
   "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
