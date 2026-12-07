@@ -2084,7 +2084,11 @@ Any money agreed between the two of you is between you; the club takes no fee fo
 
 --- نقل رقم ${fmtNum(m.number)} إلى ${email}. للتأكيد افتح الرابط واكتب الكود. الكود صالح ${TR_HOURS} ساعة.`);
   trLog(id, 'system', 'seller email', sellerOk ? 'sent' : 'not sent (mail not configured)');
-  if (!sellerOk) return bad('The confirmation email could not be sent. Try again in a moment or contact the club.');
+  if (!sellerOk) {
+    run(`UPDATE transfers SET status='failed' WHERE id=?`, id);
+    trLog(id, 'system', 'stopped', 'the confirmation email to the seller could not be sent, so nothing was started');
+    return bad('The confirmation email could not be sent. Try again in a moment or contact the club.');
+  }
   const whatBuyer = mode === 'with_car'
     ? `You are being given the number WITH THE CAR: the car ${carTitle(m)}, its photos, its rating and its modifications come with it.`
     : `You are being given the NUMBER ONLY: no car data comes with it. The car, its photos, its rating and its modifications are not part of this transfer, and the number arrives with no car attached.`;
@@ -2103,7 +2107,12 @@ If you were not expecting this, ignore this email and nothing happens.
 - Backfire Stars
 
 --- رقم ${fmtNum(m.number)} جاي لك من ${String(c.user.name || '').trim()}. للقبول افتح الرابط واكتب الكود.`);
-  trLog(id, 'system', 'buyer email', buyerOk ? 'sent' : 'not sent (mail not configured)');
+  trLog(id, 'system', 'buyer email', buyerOk ? 'sent' : 'not sent');
+  if (!buyerOk) {
+    run(`UPDATE transfers SET status='failed' WHERE id=?`, id);
+    trLog(id, 'system', 'stopped', 'the email to the recipient could not be sent, so nothing was started');
+    return bad('The email to the recipient could not be sent, so the transfer was stopped. Nothing changed. Try again in a moment.');
+  }
   redirect(c.res, '/sell?sent=1');
 });
 route('POST', '/sell/cancel/:id', async (c) => {
