@@ -718,7 +718,12 @@
   "Use the Contact us page: the form sends your message to the club and the club answers the email you give there. The club's own address is not published on the site.": "استخدم صفحة اتصل بنا: النموذج يرسل رسالتك إلى النادي والنادي يرد على الإيميل الذي تكتبه فيه. عنوان النادي غير منشور على الموقع.",
   "Standard membership is US$12 for the first year, and renewal is US$12 per year. Some numbers cost more for the first year: numbers 12-100 are US$25, Lucky US$50, Pattern US$100, very special numbers US$1,000, and premium numbers US$5,000 to US$100,000. Renewing any number after the first year costs US$12 a year.": "العضوية العادية US$12 للسنة الأولى، والتجديد US$12 في السنة. بعض الأرقام أغلى في السنة الأولى: الأرقام من 12 إلى 100 بـ US$25، والمحظوظة US$50، وذات النمط US$100، والمميزة جدًا US$1,000، والبريميوم من US$5,000 إلى US$100,000. تجديد أي رقم بعد السنة الأولى US$12 في السنة.",
   "WhatsApp number (optional, with country code)": "رقم واتساب (اختياري، مع رمز الدولة)",
-  "Enter the WhatsApp number with its country code, starting with +.": "اكتب رقم واتساب مع رمز الدولة، ويبدأ بعلامة +."
+  "Enter the WhatsApp number with its country code, starting with +.": "اكتب رقم واتساب مع رمز الدولة، ويبدأ بعلامة +.",
+  "Founder numbers are open": "أرقام المؤسسين مفتوحة",
+  "The club has just started. The first numbers are open to founders: take one and your car opens the board.": "النادي لسه في أوله. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
+  "No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.": "لا توجد سيارات مقيّمة بعد. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
+  "No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.": "لا توجد سيارات مقيّمة هنا بعد. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
+  "Follow the club on Facebook": "تابع النادي على فيسبوك"
  },
  "fr": {
   "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -1465,6 +1470,10 @@
   "Use the Contact us page: the form sends your message to the club and the club answers the email you give there. The club's own address is not published on the site.": "Utilisez la page Contact us : le formulaire envoie votre message au club et le club répond à l'email que vous y indiquez. L'adresse du club n'est pas publiée sur le site.",
   "Standard membership is US$12 for the first year, and renewal is US$12 per year. Some numbers cost more for the first year: numbers 12-100 are US$25, Lucky US$50, Pattern US$100, very special numbers US$1,000, and premium numbers US$5,000 to US$100,000. Renewing any number after the first year costs US$12 a year.": "L'adhésion standard est de US$12 la première année, et le renouvellement est de US$12 par an. Certains numéros coûtent plus cher la première année : les numéros 12 à 100 sont à US$25, les porte-bonheur US$50, les numéros à séquence US$100, les numéros très spéciaux US$1 000, et les numéros premium de US$5 000 à US$100 000. Renouveler n'importe quel numéro après la première année coûte US$12 par an.",
   "WhatsApp number (optional, with country code)": "Numéro WhatsApp (facultatif, avec indicatif)",
-  "Enter the WhatsApp number with its country code, starting with +.": "Indiquez le numéro WhatsApp avec son indicatif, en commençant par +."
+  "Enter the WhatsApp number with its country code, starting with +.": "Indiquez le numéro WhatsApp avec son indicatif, en commençant par +.",
+  "The club has just started. The first numbers are open to founders: take one and your car opens the board.": "Le club vient de démarrer. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
+  "No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.": "Aucune voiture n'a encore été notée. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
+  "No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.": "Aucune voiture n'a encore été notée ici. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
+  "Follow the club on Facebook": "Suivez le club sur Facebook"
  }
 }
