@@ -120,18 +120,6 @@ const tier2Price = () => getSet('tier2_price', 25);
 const stdPrice = () => getSet('standard_price', 12);
 const addYear = d => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString(); };
 const isExpired = m => !!(m.expires_at && m.expires_at < new Date().toISOString());
-if (!q1(`SELECT 1 FROM settings WHERE key='demo_purged_v3'`)) {
-  let demoN3 = 0;
-  for (const m of q('SELECT id, user_id FROM members WHERE number IN (48272,48273,48275) OR is_seed=1')) {
-    for (const t of ['photos', 'mods', 'ratings', 'orders', 'transfers', 'reports', 'adjustments']) { try { run(`DELETE FROM ${t} WHERE member_id=?`, m.id); } catch (e) { /* table not created yet */ } }
-    run('DELETE FROM members WHERE id=?', m.id);
-    if (m.user_id && !q1('SELECT 1 x FROM members WHERE user_id=?', m.user_id)) run('DELETE FROM users WHERE id=?', m.user_id);
-    demoN3++;
-  }
-  run(`INSERT INTO settings(key,value) VALUES('demo_purged_v3',?)`, String(demoN3));
-  console.log('demo purge v3: removed ' + demoN3 + ' demo cars');
-  persist.snapshot().then(r => console.log('demo purge snapshot:', r)).catch(e => console.error('demo purge snapshot failed:', e.message));
-}
 if (!q1(`SELECT 1 FROM settings WHERE key='legacy_v2'`)) {
   for (const m of q(`SELECT id,paid_at FROM members WHERE status='active' AND expires_at IS NULL`)) run('UPDATE members SET expires_at=? WHERE id=?', addYear(m.paid_at || new Date().toISOString()), m.id);
   run(`UPDATE users SET verified=1, verify_status='verified' WHERE id IN (SELECT user_id FROM members WHERE status='active') AND coalesce(verified,0)=0`);
@@ -161,7 +149,8 @@ const T = {
   'home_intro': { ar: 'ملصق مرقّم للزجاج الخلفي لسيارتك، محدود بـ %N سيارة على مستوى العالم. لكل ملصق رمز QR خاص يمكن لأي شخص مسحه للتأكد أنه أصلي ولمعرفة اسم صاحب السيارة وصورته (رقم هاتفه يظهر فقط إن اختار ذلك). السيارات المعدّلة تُقيَّم وتُرتَّب عبر مراجعة باكفاير ستارز بالذكاء الاصطناعي.', fr: "Un sticker numéroté pour la lunette arrière de votre voiture, limité à %N voitures dans le monde entier. Chaque sticker a son propre QR code que tout le monde peut scanner pour vérifier son authenticité et voir le nom et la photo du propriétaire (son numéro de téléphone seulement s'il choisit de l'afficher). Les voitures modifiées sont notées et classées par la notation par IA de Backfire Stars." },
   'Pick your number': { ar: 'اختر رقمك', fr: "Choisissez votre numéro" }, 'See the ranking': { ar: 'شاهد الترتيب', fr: "Voir le classement" },
   'You have not picked a number yet.': { ar: 'لم تختر رقمًا بعد.', fr: "Vous n'avez pas encore choisi de numéro." }, 'You can delete your account and everything in it at any time.': { ar: 'يمكنك حذف حسابك وكل ما فيه في أي وقت.', fr: "Vous pouvez supprimer votre compte et tout son contenu à tout moment." }, 'Delete my account and data': { ar: 'احذف حسابي وبياناتي', fr: "Supprimer mon compte et mes données" }, 'Privacy': { ar: 'الخصوصية', fr: "Confidentialité" },
-  'price_card': { ar: 'العضوية القياسية US$%S للسنة الأولى. الأرقام 12 إلى 100: US$%A للسنة الأولى (الرقم 100 مميز جدًا بسعر US$%V). أرقام الحظ US$%L والأنماط US$%P، أيضًا للسنة الأولى. الأرقام 1 إلى 10 و 11 و 111 و 1111 و 11111 و 111111 مميزة: من US$%PF إلى US$%PT للسنة الأولى. الأرقام الخاصة جدًا (22 و 222 و 100 و 777 و 786 و 1000 و 1234 وما شابه): US$%V للسنة الأولى. التجديد بعد السنة الأولى US$%R في السنة لكل رقم.', fr: "Adhésion standard US$%S la première année. Numéros 12 à 100 : US$%A la première année (#100 est un numéro très spécial à US$%V). Numéros porte-bonheur US$%L, numéros à séquence US$%P, également la première année. Numéros 1 à 10 et 11, 111, 1111, 11111, 111111 premium : de US$%PF à US$%PT la première année. Numéros très spéciaux (22, 222, 100, 777, 786, 1000, 1234 et similaires) : US$%V la première année. Le renouvellement après la première année est de US$%R par an pour chaque numéro." },
+  'price_short': { ar: 'US$%S للسنة الأولى، ثم US$%R في السنة للتجديد. الأرقام المميزة سعرها أعلى.', fr: "US$%S la première année, puis US$%R par an pour le renouvellement. Les numéros premium coûtent plus cher." },
+  'Membership': { ar: 'العضوية', fr: "Adhésion" }, 'See the full price list': { ar: 'شاهد قائمة الأسعار الكاملة', fr: "Voir la liste complète des prix" },
   'active members so far. Each number belongs to one car only. The limit of 250,000 numbers is worldwide.': { ar: 'عضو نشط حتى الآن. كل رقم يخص سيارة واحدة فقط. حد 250,000 رقم على مستوى العالم كله.', fr: "membres actifs pour l'instant. Chaque numéro appartient à une seule voiture. La limite de 250 000 numéros est mondiale." },
   'Fake-proof': { ar: 'مقاوم للتزوير', fr: "Anti-faux" }, 'fake_text': { ar: 'امسح رمز QR على الملصق. الملصق الأصلي يفتح صفحة فيها الرقم والسيارة واسم صاحبها وصورته (والهاتف فقط إن اختار صاحبها إظهاره). أي شيء آخر غير موثّق. يمكنك الإبلاغ عن المزوّر من هناك.', fr: "Scannez le QR code sur le sticker. Un vrai sticker ouvre une page avec le numéro, la voiture, le nom et la photo du propriétaire (son téléphone seulement s'il choisit de l'afficher). Tout le reste n'est pas vérifié. Vous pouvez signaler un faux depuis cette page." },
   'How it works': { ar: 'كيف يعمل', fr: "Comment ça marche" },
@@ -258,7 +247,7 @@ const EN = {
   renew_line: 'Renewal US$%R/year',
   member_since: 'Backfire Stars member since %D. %T number.',
   terms_rights: 'You may ask to see, correct or delete your data, withdraw consent, and object to processing. Delete your account and all your data yourself from the "My car" page ("Delete my account and data"). For anything else, use the contact page linked in the footer.',
-  price_card: 'Standard membership US$%S for the first year. Numbers 12-100: US$%A for the first year (#100 is a very special number at US$%V). Lucky US$%L, Pattern US$%P, also for the first year. Numbers 1-10 and 11, 111, 1111, 11111, 111111 are premium: US$%PF to US$%PT for the first year. Very special numbers (22, 222, 100, 777, 786, 1000, 1234 and the like): US$%V for the first year. Renewal after the first year is US$%R a year for every number.',
+  price_short: 'US$%S for the first year, then US$%R a year to renew. Premium numbers cost more.',
   ship_club_me: 'The US$%S digital membership does not include a printed sticker. Download the print file from My car and print it at any print shop.',
   ship_own_me: 'You print your sticker yourself at any print shop. Download the print file from your sticker card above.',
   ship_post_me: 'Your 3 vinyl stickers by %S are posted from %O. %D You can still download the print file and print it yourself.',
@@ -885,13 +874,13 @@ route('GET', '/', async (c) => {
   html(c.res, page('Home', `<div style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-bottom:10px"><div style="flex:1 1 320px;min-width:0"><h1 class="hero"><span class="slg">${tr('Your car just got a passport.')}</span><span class="num brand">Backfire Stars</span></h1>
 <p class="mut" style="font-size:18px">${t2('home_intro', { N: locNum(MAX_CARS) })}</p>
 <p class="mut" style="font-size:16px"><b>${t2('ship_note', shipNoteArgs())}</b></p>
-<p><a class="btn" href="/numbers">${tr('Pick your number')}</a> <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a> <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p></div>
+<p><a class="btn" href="/numbers">${tr('Pick your number')}</a>${top.length ? ` <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a>` : ''} <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p></div>
 <div style="flex:1 1 300px;min-width:0;text-align:center"><a href="/numbers" aria-label="${tr('Pick your number')}"><img src="/home-sticker.svg?v=1" width="600" height="300" alt="Example Backfire Stars sticker: number 1, Alex Carter, US flag, 4 stars, QR code" style="width:100%;max-width:480px;height:auto;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45)"></a><p class="mut" style="font-size:13px;margin:6px 0 0">${tr('Example sticker')}</p></div></div>
-<div class="grid"><div class="card"><h2>US$${stdPrice()}</h2><p class="mut">${t2('price_card', { S: stdPrice(), A: tier2Price(), L: locNum(luckyPrice()), P: locNum(patternPrice()), PF: locNum(premRange().min), PT: locNum(premRange().max), R: renewalPrice(), V: locNum(vsPrice()) })}</p></div>
+<div class="grid"><div class="card"><h2>${tr('Fake-proof')}</h2><p class="mut">${t2('fake_text')}</p></div>
 <div class="card">${active ? `<h2>${locNum(active)} / ${locNum(MAX_CARS)}</h2><p class="mut">${tr('active members so far. Each number belongs to one car only. The limit of 250,000 numbers is worldwide.')}</p>` : `<h2>${tr('Founder numbers are open')}</h2><p class="mut">${tr('The club has just started. The first numbers are open to founders: take one and your car opens the board.')}</p><p><a class="btn" href="/numbers">${tr('Pick your number')}</a></p>`}</div>
-<div class="card"><h2>${tr('Fake-proof')}</h2><p class="mut">${t2('fake_text')}</p></div></div>
+<div class="card"><h2>${tr('Membership')}</h2><p class="mut">${t2('price_short', { S: stdPrice(), R: renewalPrice() })}</p><p><a class="btn alt" href="/numbers">${tr('See the full price list')}</a></p></div></div>
 <h2>${tr('How it works')}</h2><ol><li>${t2('how1')}</li><li>${t2('how2')}</li><li>${t2('how3')}</li><li>${t2('how4')}</li></ol>
-<h2>${tr('Top cars')}</h2>${top.length ? `<table>${top.map((m, i) => `<tr><td>${m.place}${m.tied ? '=' : ''}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}</td><td class="score">${sc(m.overall)}</td></tr>`).join('')}</table>` : `<div class="card" style="border-color:#ffc400"><h3>${tr('Founder numbers are open')}</h3><p class="mut">${tr('No car has been rated yet. The first numbers are still free: take one and your car opens the board.')}</p><p><a class="btn" href="/numbers">${tr('Pick your number')}</a></p></div>`}`, c.user));
+${top.length ? `<h2>${tr('Top cars')}</h2><table>${top.map((m, i) => `<tr><td>${m.place}${m.tied ? '=' : ''}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}</td><td class="score">${sc(m.overall)}</td></tr>`).join('')}</table>` : ''}`, c.user));
 });
 function auctionList() { const pills = set => [...set].sort((a, b) => a - b).map(x => `<a class="pill ${numState(x) === 'free' ? 'ok' : 'bad'}" href="/numbers?n=${x}" style="margin:2px;text-decoration:none">${x}${numState(x) === 'taken' ? ' sold' : ' &middot; US$' + locNum(startBid(x))}</a>`).join(' '); return `<div class="card"><h2>Premium numbers</h2><p class="mut">Fixed price per number in US$, one per car. Tap a number to join and pay like any other number.</p><p>${pills(TIER1)}</p><p>${pills(REP1)}</p></div>`; }
 function auctionAdmin(c) {
