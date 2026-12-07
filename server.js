@@ -127,6 +127,7 @@ if (!q1(`SELECT 1 FROM settings WHERE key='legacy_v2'`)) {
   run(`UPDATE users SET verified=1, verify_status='verified' WHERE id IN (SELECT user_id FROM members WHERE status='active') AND coalesce(verified,0)=0`);
   run(`INSERT INTO settings(key,value) VALUES('legacy_v2','1')`);
 }
+console.log('members on boot: ' + JSON.stringify(q(`SELECT m.id, m.number, coalesce(u.email,'') email FROM members m LEFT JOIN users u ON u.id=m.user_id`)));
 // one-time: remove the fake demo rows created while testing, matched only on the reserved email domains (never by number or name)
 if (!q1(`SELECT 1 FROM settings WHERE key='demo_rows_cleared'`)) {
   const fakeUser = `lower(coalesce(u.email,'')) LIKE '%@seed.invalid' OR lower(coalesce(u.email,'')) LIKE '%@example.test'`;
