@@ -747,7 +747,9 @@
   "No cars rated yet": "لا توجد سيارات مقيَّمة بعد",
   "No car has been rated yet.": "لم تُقيَّم أي سيارة بعد.",
   "No car has been rated here yet.": "لم تُقيَّم أي سيارة هنا بعد.",
-  "Numbers 12-100": "الأرقام 12-100"
+  "Numbers 12-100": "الأرقام 12-100",
+  "WhatsApp": "واتساب",
+  "(the fastest way to reach the club)": "(أسرع طريقة للوصول إلى النادي)"
  },
  "fr": {
   "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -1520,6 +1522,8 @@
   "Choose what happens to the car on this number: it can go to the new owner with the number, move to another number you hold, or be deleted. The number and the sticker keep working, and its QR code shows the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": "Choisissez ce qu'il advient de la voiture sur ce numéro : elle peut partir chez le nouveau propriétaire avec le numéro, passer sur un autre numéro que vous détenez, ou être supprimée. Le numéro et le sticker continuent de fonctionner, et son QR code affiche le nouveau propriétaire. Vous confirmez tous les deux avec un code envoyé à votre propre e-mail, et chaque étape est enregistrée par le club.",
   "No cars rated yet": "Aucune voiture notée pour l'instant",
   "No car has been rated yet.": "Aucune voiture n'a encore été notée.",
-  "No car has been rated here yet.": "Aucune voiture n'a encore été notée ici."
+  "No car has been rated here yet.": "Aucune voiture n'a encore été notée ici.",
+  "WhatsApp": "WhatsApp",
+  "(the fastest way to reach the club)": "(le moyen le plus rapide de joindre le club)"
  }
 }
