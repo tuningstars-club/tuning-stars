@@ -990,7 +990,7 @@ route('GET', '/join', async (c) => {
   const addRange = k => { const v = Object.values(REGION_PRICE).map(p => k === 'registered' ? (t.price >= 1000 ? 0 : p.reg) : p.ems).filter(x => x != null); return v.length ? [Math.min.apply(null, v), Math.max.apply(null, v)] : null; };
   const RANGES = { registered: addRange('registered'), ems: addRange('ems') };
   const sym = k => { if (!selC) { const rg = RANGES[k]; return rg ? 'US$' + locNum(money2(of.price + rg[0])) + (rg[1] > rg[0] ? '–' + locNum(money2(of.price + rg[1])) : '') : ''; } const a = addOf(k, t.price, selC); return a == null ? '' : 'US$' + locNum(money2(of.price + a)); };
-  const hasEms = expressOk(selC);
+  const hasEms = true; // always rendered, the script hides it when the chosen country has no EMS
   const orgLine = `<b class="org">${tr('Ships from')} ${h(originLabel(shipOrigin))}</b>`;
   const card = (k, title, tag, lines) => `<label class="pk${pk0 === k ? ' on' : ''}" data-k="${k}"><input type="radio" name="pkg" value="${k}"${pk0 === k ? ' checked' : ''} onchange="pkSel()"><span class="pt">${tag}</span><span class="pp">${sym(k)}</span><span class="pn">${title}</span>${lines.map(x => `<span class="pl">${x}</span>`).join('')}</label>`;
   const pkCards = card('digital', tr('Digital membership'), tr('PRINT IT YOURSELF'), [...(t.price >= 1000 ? [tr('Same price: you can still choose to print it yourself.')] : []), tr('Your number and your profile page.'), tr('A print-ready sticker file to download and print yourself at a local print shop. Print on vinyl, not paper.'), tr('Nothing is shipped.')])
