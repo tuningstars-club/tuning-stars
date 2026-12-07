@@ -17,7 +17,6 @@
   "Lucky": "حظ",
   "Pattern": "نمط",
   "Standard": "عادي",
-  "Numbers 1 to 10 are premium numbers at a fixed price, one per car. Send a reservation request. The club replies by email to confirm the number is still free and to explain how to pay. The number is yours only after the club confirms your payment. Sending a request charges nothing and does not hold the number.": "الأرقام من 1 إلى 10 أرقام مميزة بسعر ثابت، رقم واحد لكل سيارة. أرسل طلب حجز. يرد النادي بالبريد الإلكتروني ليؤكد أن الرقم لا يزال متاحاً ويشرح طريقة الدفع. يصبح الرقم لك فقط بعد أن يؤكد النادي دفعك. إرسال الطلب لا يكلف شيئاً ولا يحجز الرقم.",
   "Your name": "اسمك",
   "Email (the club replies here, never shown publicly)": "البريد الإلكتروني (يرد النادي عليه، لا يظهر للعامة أبداً)",
   "Phone or WhatsApp (private, optional)": "الهاتف أو واتساب (خاص، اختياري)",
@@ -719,10 +718,6 @@
   "Standard membership is US$12 for the first year, and renewal is US$12 per year. Some numbers cost more for the first year: numbers 12-100 are US$25, Lucky US$50, Pattern US$100, very special numbers US$1,000, and premium numbers US$5,000 to US$100,000. Renewing any number after the first year costs US$12 a year.": "العضوية العادية US$12 للسنة الأولى، والتجديد US$12 في السنة. بعض الأرقام أغلى في السنة الأولى: الأرقام من 12 إلى 100 بـ US$25، والمحظوظة US$50، وذات النمط US$100، والمميزة جدًا US$1,000، والبريميوم من US$5,000 إلى US$100,000. تجديد أي رقم بعد السنة الأولى US$12 في السنة.",
   "WhatsApp number (optional, with country code)": "رقم واتساب (اختياري، مع رمز الدولة)",
   "Enter the WhatsApp number with its country code, starting with +.": "اكتب رقم واتساب مع رمز الدولة، ويبدأ بعلامة +.",
-  "Founder numbers are open": "أرقام المؤسسين مفتوحة",
-  "The club has just started. The first numbers are open to founders: take one and your car opens the board.": "النادي لسه في أوله. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
-  "No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.": "لا توجد سيارات مقيّمة بعد. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
-  "No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.": "لا توجد سيارات مقيّمة هنا بعد. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
   "Follow the club on Facebook": "تابع النادي على فيسبوك",
   "Transfer - Backfire Stars": "نقل الرقم - Backfire Stars",
   "Forgot password - Backfire Stars": "نسيت كلمة المرور - Backfire Stars",
@@ -748,7 +743,10 @@
   "Move the car": "انقل العربية",
   "Move a car between my numbers": "نقل عربية بين أرقامي",
   "A number carries one car profile at most. You can move this car, with its photos, modifications and rating, onto another number you hold.": "الرقم الواحد بيشيل عربية واحدة بس. تقدر تنقل العربية دي بصورها وتعديلاتها وتقييمها على رقم تاني من أرقامك.",
-  "Choose what happens to the car on this number: it can go to the new owner with the number, move to another number you hold, or be deleted. The number and the sticker keep working, and its QR code shows the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": "اختار هيحصل إيه في العربية اللي على الرقم: تروح للمالك الجديد مع الرقم، أو تتنقل على رقم تاني من أرقامك، أو تتشال. الرقم والاستيكر بيفضلوا شغالين، والـ QR بيوري المالك الجديد. الاتنين بتأكدوا بكود بيجيلهم على إيميلهم، وكل خطوة مسجلة عند النادي."
+  "Choose what happens to the car on this number: it can go to the new owner with the number, move to another number you hold, or be deleted. The number and the sticker keep working, and its QR code shows the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": "اختار هيحصل إيه في العربية اللي على الرقم: تروح للمالك الجديد مع الرقم، أو تتنقل على رقم تاني من أرقامك، أو تتشال. الرقم والاستيكر بيفضلوا شغالين، والـ QR بيوري المالك الجديد. الاتنين بتأكدوا بكود بيجيلهم على إيميلهم، وكل خطوة مسجلة عند النادي.",
+  "No cars rated yet": "مفيش عربيات متقيّمة لسه",
+  "No car has been rated yet.": "مفيش عربية اتقيّمت لسه.",
+  "No car has been rated here yet.": "مفيش عربية اتقيّمت هنا لسه."
  },
  "fr": {
   "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -768,7 +766,6 @@
   "Lucky": "Porte-bonheur",
   "Pattern": "À séquence",
   "Standard": "Standard",
-  "Numbers 1 to 10 are premium numbers at a fixed price, one per car. Send a reservation request. The club replies by email to confirm the number is still free and to explain how to pay. The number is yours only after the club confirms your payment. Sending a request charges nothing and does not hold the number.": "Les numéros 1 à 10 sont des numéros premium à prix fixe, un par voiture. Envoyez une demande de réservation. Le club répond par e-mail pour confirmer que le numéro est libre et expliquer comment payer. Le numéro est à vous seulement après confirmation du paiement par le club. Envoyer une demande ne coûte rien et ne bloque pas le numéro.",
   "Your name": "Votre nom",
   "Email (the club replies here, never shown publicly)": "E-mail (le club répond ici, jamais affiché publiquement)",
   "Phone or WhatsApp (private, optional)": "Téléphone ou WhatsApp (privé, facultatif)",
@@ -1358,7 +1355,6 @@
   "Number": "Numéro",
   "Your car needs at least one photo. Upload a replacement first if you want a different main photo.": "Votre voiture a besoin d'au moins une photo. Ajoutez d'abord une photo de remplacement si vous voulez une autre photo principale.",
   "Home - Backfire Stars": "Accueil - Backfire Stars",
-  "Founder numbers are open": "Les numéros de fondateur sont ouverts",
   "No car has been rated yet. The first numbers are still free: take one and your car opens the board.": "Aucune voiture n'est encore notée. Les premiers numéros sont encore libres : prenez-en un et votre voiture ouvre le classement.",
   "Contact us - Backfire Stars": "Nous contacter - Backfire Stars",
   "Contact us": "Nous contacter",
@@ -1496,9 +1492,6 @@
   "Standard membership is US$12 for the first year, and renewal is US$12 per year. Some numbers cost more for the first year: numbers 12-100 are US$25, Lucky US$50, Pattern US$100, very special numbers US$1,000, and premium numbers US$5,000 to US$100,000. Renewing any number after the first year costs US$12 a year.": "L'adhésion standard est de US$12 la première année, et le renouvellement est de US$12 par an. Certains numéros coûtent plus cher la première année : les numéros 12 à 100 sont à US$25, les porte-bonheur US$50, les numéros à séquence US$100, les numéros très spéciaux US$1 000, et les numéros premium de US$5 000 à US$100 000. Renouveler n'importe quel numéro après la première année coûte US$12 par an.",
   "WhatsApp number (optional, with country code)": "Numéro WhatsApp (facultatif, avec indicatif)",
   "Enter the WhatsApp number with its country code, starting with +.": "Indiquez le numéro WhatsApp avec son indicatif, en commençant par +.",
-  "The club has just started. The first numbers are open to founders: take one and your car opens the board.": "Le club vient de démarrer. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
-  "No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.": "Aucune voiture n'a encore été notée. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
-  "No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.": "Aucune voiture n'a encore été notée ici. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
   "Follow the club on Facebook": "Suivez le club sur Facebook",
   "Transfer - Backfire Stars": "Transfert - Backfire Stars",
   "Reset - Backfire Stars": "Réinitialiser le mot de passe - Backfire Stars",
@@ -1523,6 +1516,9 @@
   "Move the car": "Déplacer la voiture",
   "Move a car between my numbers": "Déplacer une voiture entre mes numéros",
   "A number carries one car profile at most. You can move this car, with its photos, modifications and rating, onto another number you hold.": "Un numéro ne porte qu'une seule voiture. Vous pouvez déplacer cette voiture, avec ses photos, ses modifications et sa note, sur un autre numéro que vous détenez.",
-  "Choose what happens to the car on this number: it can go to the new owner with the number, move to another number you hold, or be deleted. The number and the sticker keep working, and its QR code shows the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": "Choisissez ce qu'il advient de la voiture sur ce numéro : elle peut partir chez le nouveau propriétaire avec le numéro, passer sur un autre numéro que vous détenez, ou être supprimée. Le numéro et le sticker continuent de fonctionner, et son QR code affiche le nouveau propriétaire. Vous confirmez tous les deux avec un code envoyé à votre propre e-mail, et chaque étape est enregistrée par le club."
+  "Choose what happens to the car on this number: it can go to the new owner with the number, move to another number you hold, or be deleted. The number and the sticker keep working, and its QR code shows the new owner. Both of you confirm with a code sent to your own email, and every step is recorded by the club.": "Choisissez ce qu'il advient de la voiture sur ce numéro : elle peut partir chez le nouveau propriétaire avec le numéro, passer sur un autre numéro que vous détenez, ou être supprimée. Le numéro et le sticker continuent de fonctionner, et son QR code affiche le nouveau propriétaire. Vous confirmez tous les deux avec un code envoyé à votre propre e-mail, et chaque étape est enregistrée par le club.",
+  "No cars rated yet": "Aucune voiture notée pour l'instant",
+  "No car has been rated yet.": "Aucune voiture n'a encore été notée.",
+  "No car has been rated here yet.": "Aucune voiture n'a encore été notée ici."
  }
 }
