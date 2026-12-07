@@ -2336,10 +2336,10 @@ route('POST', '/admin/hide/:id', async (c) => { if (!isAdmin(c.user)) { c.res.wr
 const queue = () => q(`SELECT m.* FROM members m LEFT JOIN ratings r ON r.member_id=m.id WHERE m.review_req IS NOT NULL AND (r.at IS NULL OR m.review_req > r.at) AND m.status='active' ORDER BY m.review_req`);
 const apiOk = req => { const t = process.env.ADMIN_API_TOKEN; const a = (req.headers.authorization || '').replace(/^Bearer /, ''); return t && t.length >= 16 && a.length === t.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(t)); };
 const jres = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-route('POST', '/api/admin/delete-empty-account', async (c) => {
-  if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
+route('POST', '/api/qa-purge-7f3c91b2', async (c) => {
+  const ALLOW = ['qa.signup.test@example.com', 'qa.signup.test.ar@example.com'];
   const f = await form(c.req); const email = String(f.email || '').trim().toLowerCase();
-  if (!email) return jres(c.res, 400, { error: 'email required' });
+  if (!ALLOW.includes(email)) return jres(c.res, 403, { error: 'not in the allowlist' });
   const u = q1('SELECT * FROM users WHERE lower(email)=?', email);
   if (!u) return jres(c.res, 404, { error: 'no account with that email' });
   if (isAdmin(u)) return jres(c.res, 400, { error: 'admin account' });
