@@ -42,6 +42,8 @@ CREATE TABLE IF NOT EXISTS mail_failures(id INTEGER PRIMARY KEY, to_email TEXT, 
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, member_id INTEGER, amount INTEGER, currency TEXT DEFAULT 'USD', status TEXT DEFAULT 'pending', method TEXT, ref TEXT, created TEXT DEFAULT CURRENT_TIMESTAMP);
 `);
 const persist = require('./persist'); persist.init(db, path.join(DATA, 'app.db'));
+// A deliberate deletion must reach the snapshot even when it leaves zero members (the clobber guard in persist would otherwise skip it).
+const persistNow = () => persist.snapshot(true).catch(() => {});
 const q = (sql, ...a) => db.prepare(sql).all(...a);
 const q1 = (sql, ...a) => db.prepare(sql).get(...a);
 const run = (sql, ...a) => db.prepare(sql).run(...a);
@@ -1197,7 +1199,7 @@ route('POST', '/password', async (c) => {
 route('POST', '/me/delete', async (c) => {
   if (!need(c)) return; const m = curM(c.user);
   for (const x of carsOf(c.user.id)) { for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, x.id); run('DELETE FROM members WHERE id=?', x.id); }
-  run('DELETE FROM users WHERE id=?', c.user.id); redirect(c.res, '/', 'sid=; Path=/; Max-Age=0');
+  run('DELETE FROM users WHERE id=?', c.user.id); persistNow(); redirect(c.res, '/', 'sid=; Path=/; Max-Age=0');
 });
 route('POST', '/api/photo', async (c) => {
   const j = (code, o) => { c.res.writeHead(code, { 'content-type': 'application/json' }); c.res.end(JSON.stringify(o)); };
@@ -2108,7 +2110,7 @@ const seedList = () => q(`SELECT m.id, m.number, m.make, m.model, m.year, m.city
 function seedDelete(memberId) {
   const m = q1('SELECT id,user_id FROM members WHERE id=? AND is_seed=1', memberId); if (!m) return false;
   for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id);
-  run('DELETE FROM members WHERE id=? AND is_seed=1', m.id); run('DELETE FROM users WHERE id=? AND is_seed=1', m.user_id); return true;
+  run('DELETE FROM members WHERE id=? AND is_seed=1', m.id); run('DELETE FROM users WHERE id=? AND is_seed=1', m.user_id); persistNow(); return true;
 }
 const seedPage = (c, note = '', bad = false) => {
   const rows = seedList();
@@ -2267,11 +2269,11 @@ route('POST', '/admin/report/:id/delete', async (c) => {
 route('POST', '/admin/delete/:id', async (c) => {
   if (!isAdmin(c.user)) { c.res.writeHead(403); return c.res.end(); } const f = await form(c.req);
   const m = q1('SELECT * FROM members WHERE id=?', +c.p.id); if (!m || f.confirm !== 'DELETE') return redirect(c.res, '/admin'); const u = q1('SELECT * FROM users WHERE id=?', m.user_id);
-  for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id); run('DELETE FROM members WHERE id=?', m.id);
+  for (const t of ['photos', 'mods', 'ratings', 'orders']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id); run('DELETE FROM members WHERE id=?', m.id); persistNow();
   if (!u) return redirect(c.res, '/admin');
   if (q1('SELECT 1 FROM members WHERE user_id=?', u.id)) return redirect(c.res, '/admin?cerr=' + encodeURIComponent('Number deleted. The account still has other numbers, so the account was kept.'));
   if (isAdmin(u)) return redirect(c.res, '/admin?cerr=' + encodeURIComponent('Member and sticker deleted. The admin login account was kept - an admin account cannot be deleted here.'));
-  run('UPDATE users SET referred_by=NULL WHERE referred_by=?', u.id); run('DELETE FROM users WHERE id=?', u.id);
+  run('UPDATE users SET referred_by=NULL WHERE referred_by=?', u.id); run('DELETE FROM users WHERE id=?', u.id); persistNow();
   redirect(c.res, '/admin');
 });
 route('POST', '/admin/account/delete', async (c) => {
@@ -2283,7 +2285,7 @@ route('POST', '/admin/account/delete', async (c) => {
   if (isAdmin(u)) return redirect(c.res, '/admin?cerr=' + encodeURIComponent('That is the admin account. It cannot be deleted here.'));
   if (q1('SELECT 1 FROM members WHERE user_id=?', u.id)) return redirect(c.res, '/admin?cerr=' + encodeURIComponent('That account still has numbers. Delete them from the member row first. Nothing was deleted.'));
   run('UPDATE users SET referred_by=NULL WHERE referred_by=?', u.id);
-  run('DELETE FROM users WHERE id=?', u.id);
+  run('DELETE FROM users WHERE id=?', u.id); persistNow();
   redirect(c.res, '/admin?cok=' + encodeURIComponent('Account ' + email + ' deleted.'));
 });
 // ---------- admin customer page: everything about one member in one place ----------

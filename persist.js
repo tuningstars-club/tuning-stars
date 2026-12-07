@@ -38,7 +38,7 @@ async function restore(dbPath) {
   return 'restored ' + n + ' chunks, ' + rows + ' users';
 }
 let last = new Map(), timer = null, running = false, dirty = false, db = null, dbPath = '', lastOk = null;
-async function snapshot() {
+async function snapshot(force = false) {
   if (!enabled || !db) return;
   if (running) { dirty = true; return; }
   running = true; dirty = false;
@@ -50,7 +50,7 @@ async function snapshot() {
     let localMembers = 0; try { localMembers = db.prepare('SELECT COUNT(*) c FROM members').get().c; } catch (e) {}
     const [meta] = await pipe([["SELECT v FROM snap_meta WHERE k='members'"]]);
     const remoteMembers = meta && meta.rows.length ? +meta.rows[0][0].value || 0 : 0;
-    if (localMembers === 0 && remoteMembers > 0) { console.error('snapshot aborted: local members=0 but remote has ' + remoteMembers + ' - not clobbering'); last = new Map(); return; }
+    if (!force && localMembers === 0 && remoteMembers > 0) { console.error('snapshot aborted: local members=0 but remote has ' + remoteMembers + ' - not clobbering'); last = new Map(); return; }
     for (let i = 0; i < ch.length; i += 3) await pipe(ch.slice(i, i + 3).map(([k, h, b]) => ['INSERT OR REPLACE INTO snap_chunks(i,h,data) VALUES(?,?,?)', [k, h, b]]));
     await pipe([['DELETE FROM snap_chunks WHERE i >= ?', [n]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('count',?)", [String(n)]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('at',?)", [new Date().toISOString()]], ["INSERT OR REPLACE INTO snap_meta(k,v) VALUES('members',?)", [String(localMembers)]]]);
     ch.forEach(([k, h]) => last.set(k, h)); lastOk = new Date().toISOString();
