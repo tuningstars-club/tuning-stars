@@ -240,7 +240,7 @@ Object.assign(T, {
   'Amount to pay': { ar: 'المبلغ المطلوب', fr: 'Montant à payer' },
   'shipping': { ar: 'الشحن', fr: 'livraison' },
 });
-const t2 = (k, v = {}) => { let s = L() !== 'en' && T[k] && T[k][L()] ? T[k][L()] : (EN[k] || T[k]?.en || k); for (const x in v) s = s.split('%' + x).join(v[x]); return s; };
+const t2 = (k, v = {}) => { let s = L() !== 'en' && T[k] && T[k][L()] ? T[k][L()] : (EN[k] || T[k]?.en || k); s = s.replace(/%([A-Z][A-Z0-9]?)/g, (m0, key) => (v[key] != null ? String(v[key]) : m0)); return s; };
 T['Backfire Stars member since']={ar:'عضو باكفاير ستارز منذ',fr:'Membre Backfire Stars depuis'};
 
 // ---------- numbers & pricing ----------
