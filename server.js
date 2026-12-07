@@ -875,7 +875,7 @@ const owner = m => h(m.show_name || 'Member');
 route('GET', '/', async (c) => {
   const active = q1(`SELECT count(*) n FROM members WHERE status='active' AND hidden=0`).n;
   const top = withPlaces(lbRows()).slice(0, 5);
-  html(c.res, page('Home', `<style>@media (max-width:660px){.hrow{flex-direction:column}.hrow .himg{order:-1}}</style><div class="hrow" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-bottom:10px"><div style="flex:1 1 320px;min-width:0"><h1 class="hero"><span class="slg">${tr('Your car just got a passport.')}</span><span class="num brand">Backfire Stars</span></h1>
+  html(c.res, page('Home', `<style>@media (max-width:660px){.hrow{flex-direction:column;align-items:stretch}.hrow>*{flex:0 0 auto !important}.hrow .himg{order:-1}}</style><div class="hrow" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-bottom:10px"><div style="flex:1 1 320px;min-width:0"><h1 class="hero"><span class="slg">${tr('Your car just got a passport.')}</span><span class="num brand">Backfire Stars</span></h1>
 <p class="mut" style="font-size:18px">${t2('home_intro', { N: locNum(MAX_CARS) })}</p>
 <p class="mut" style="font-size:16px"><b>${t2('ship_note', shipNoteArgs())}</b></p>
 <p><a class="btn" href="/numbers">${tr('Pick your number')}</a>${top.length ? ` <a class="btn alt" href="/leaderboard">${tr('See the ranking')}</a>` : ''} <a class="btn alt" href="/ranking">${tr('How ranking works')}</a></p></div>
