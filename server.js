@@ -722,11 +722,11 @@ function activate(memberId, method, ref) {
 
 // ---- transactional email via Brevo HTTPS API (no SMTP; works on Render free). No-op until BREVO_API_KEY and MAIL_FROM are set. ----
 function mailFail(to, subject, status) { try { run('INSERT INTO mail_failures(to_email,subject,status) VALUES(?,?,?)', String(to || '').slice(0, 120), String(subject || '').slice(0, 160), String(status || '').slice(0, 200)); } catch (e) { /* ignore */ } }
-async function sendMail(to, subject, text) {
+async function sendMail(to, subject, text, replyTo) {
   if (process.env.MAIL_LOG) { try { fs.appendFileSync(process.env.MAIL_LOG, `\n--- ${new Date().toISOString()} to=${to}\nsubject: ${subject}\n${text}\n`); } catch (e) { /* ignore */ } }
   if (!process.env.BREVO_API_KEY || !process.env.MAIL_FROM || !to) return !!process.env.MAIL_LOG;
   try {
-    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'content-type': 'application/json', 'api-key': process.env.BREVO_API_KEY }, body: JSON.stringify({ sender: { email: process.env.MAIL_FROM, name: 'Backfire Stars' }, to: [{ email: to }], subject, textContent: text }) });
+    const r = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'content-type': 'application/json', 'api-key': process.env.BREVO_API_KEY }, body: JSON.stringify({ sender: { email: process.env.MAIL_FROM, name: 'Backfire Stars' }, to: [{ email: to }], subject, ...(replyTo ? { replyTo: { email: replyTo } } : {}), textContent: text }) });
     if (!r.ok) { const d = (await r.text()).slice(0, 200); console.error('mail failed:', r.status, d); mailFail(to, subject, 'HTTP ' + r.status + ' ' + d); return false; }
     return true;
   } catch (e) { console.error('mail failed:', e.message); mailFail(to, subject, e.message); return false; }
@@ -1483,7 +1483,7 @@ route('POST', '/contact', async (c) => {
   const em = (f.cemail || '').trim(), msg = (f.cmsg || '').trim();
   if (!/^\S+@\S+\.\S+$/.test(em) || msg.length < 10 || msg.length > 4000) return html(c.res, page('Contact us', contactForm(tr('Check your email address and write a message of at least 10 characters.'), f), c.user), 400);
   const body = `Contact form message from the Backfire Stars site.\n\nFrom: ${(f.cname || '').trim() || '-'} <${em}>\nSticker number: ${(f.cnum || '').trim() || '-'}\n\n${msg}\n`;
-  const ok = await sendMail(ADMIN_EMAIL, 'Backfire Stars contact form: ' + ((f.cname || '').trim() || em), body);
+  const ok = await sendMail(ADMIN_EMAIL, 'Backfire Stars contact form: ' + ((f.cname || '').trim() || em), body, em);
   redirect(c.res, ok ? '/contact?sent=1' : '/contact?fail=1');
 });
 route('GET', '/privacy', async (c) => html(c.res, page('Privacy', `<h1>Privacy in short</h1><div class="card"><ul><li><b>Public:</b> your sticker number, your full name, your profile photo, car, city and country, car and modification photos, rating and membership dates.</li><li><b>Private by default:</b> your email, phone and password, and the photo of you with your car (never shown). You can choose to show your phone and email on your sticker page.</li><li>We count visitors without cookies: only the day, your country (from your network) and the site you came from, never your IP address or name. We do not sell your data and we do not use advertising or tracking cookies. Card details are entered on Kashier's secure page, we never see or store them.</li><li>You can delete your account and all your data yourself from the "My car" page.</li></ul><p>The full text is in the <a href="/terms">terms and privacy notice</a>. Questions: use the <a href="/contact">${tr('contact page')}</a>.</p></div>`, c.user)));
