@@ -687,7 +687,10 @@ function activate(memberId, method, ref) {
   run(`UPDATE members SET status='active', paid_at=?, pay_method=?, hold_until=NULL, expires_at=?, fulfil=CASE WHEN ?=1 THEN fulfil ELSE coalesce(fulfil,'paid') END WHERE id=?`, was && m.paid_at ? m.paid_at : iso, method, addYear(base), was ? 1 : 0, memberId);
     if (!q1(`SELECT 1 FROM orders WHERE member_id=? AND status='pending'`, memberId) && !was && !q1(`SELECT 1 FROM orders WHERE member_id=? AND status='paid'`, memberId)) run(`INSERT INTO orders(member_id,amount,kind,status) VALUES(?,?,'new','pending')`, memberId, m.price || 0); // paid without an order row: keep the record
   run(`UPDATE orders SET status='paid', method=?, ref=?, paid_at=? WHERE member_id=? AND status='pending'`, method, ref || null, iso, memberId);
-  const tier = tierOf(m.number), shipTxt = `The US$${stdPrice()} digital membership does not include a printed sticker. You print your sticker yourself at any print shop. Download the print file from your "My car" page. The printing price is not part of the membership.`;
+  const tier = tierOf(m.number), _o = q1(`SELECT pkg, ship_from, ship_country FROM orders WHERE member_id=? ORDER BY id DESC LIMIT 1`, memberId), _k = pkgKey(_o && _o.pkg), _org = originOf((_o && (_o.ship_from || _o.ship_country)) || '');
+  const shipTxt = _k === 'digital'
+    ? `The US$${stdPrice()} digital membership does not include a printed sticker. You print your sticker yourself at any print shop. Download the print file from your "My car" page. The printing price is not part of the membership.`
+    : `Your order includes 3 vinyl stickers by ${_k === 'ems' ? 'EMS express' : 'registered air mail'}, posted from ${originLabel(_org)}. ${_k === 'ems' ? 'EMS is faster than registered air mail, which takes 2 to 4 weeks.' : 'Delivery takes 2 to 4 weeks.'} You can also print it yourself: the print file is on your "My car" page.`;
   mailMember(memberId, `Your Backfire Stars number #${m.number} is active`, `Your sticker number #${m.number} (${tier.name}) is now active${m.price ? ` - paid ${fmtUsd(m.price)}` : ''}. Membership runs for one year from the payment date.\n\n${shipTxt}\n\nSee your sticker and rating: ${BASE}/me\n\n- Backfire Stars`).catch(() => {});
 }
 
@@ -750,7 +753,8 @@ function pkgNoteMe(m) {
   const o = q1('SELECT pkg, ship_from, ship_country FROM orders WHERE member_id=? ORDER BY id DESC LIMIT 1', m.id), k = pkgKey(o && o.pkg), org = originOf((o && (o.ship_from || o.ship_country)) || '');
   if (k === 'digital') return `<p class="notice"><b>${tr('Print on self-adhesive vinyl, not paper.')}</b> ${tr('The PDF with 3 mm bleed is the file to hand to the print shop.')}</p>`;
   const where = [m.ship_addr, m.ship_city, m.ship_zip].filter(Boolean).map(h).join(', ');
-  return `<p class="notice"><b>${k === 'ems' ? tr('Your order includes 3 vinyl stickers sent by EMS express.') : tr('Your order includes 3 vinyl stickers sent by registered air mail. Delivery: 2 to 4 weeks.')}</b><br>${tr('Ships from')} ${h(originLabel(org))}.${where ? '<br>' + tr('Ship to') + ': ' + where : ''}</p>`;
+  const svc = k === 'ems' ? tr('Your order includes 3 vinyl stickers sent by EMS express.') + ' ' + tr('EMS is faster than registered air mail (2 to 4 weeks).') : tr('Your order includes 3 vinyl stickers sent by registered air mail. Delivery: 2 to 4 weeks.');
+  return `<p class="notice"><b>${svc}</b><br>${tr('Ships from')} ${h(originLabel(org))}.${where ? '<br>' + tr('Ship to') + ': ' + where : ''}<br><span class="mut">${tr('Your print file is below too: you can still print it yourself at any print shop.')}</span></p>`;
 }
 function joinOffer(list, code, grp) { // no stacking: the customer gets the single best of (automatic offer, promo code)
   const a = bestAuto(grp), raw = String(code || '').trim(), cd = findCode(code);
@@ -1020,6 +1024,7 @@ route('GET', '/me', async (c) => {
   const mainId = (m.cover_photo && gen.some(p => p.id === m.cover_photo)) ? m.cover_photo : (gen[0] ? gen[0].id : null);
   const starsBanner = curStars > (m.stars_ack || 0) ? `<p class="notice"><b>${t2('star_banner_own', { S: curStars })}</b></p>` : '';
   const kon = !!kashierCfg();
+  const ordK = pkgKey(order && order.pkg), ordOrg = originOf((order && (order.ship_from || order.ship_country)) || '');
   const left = m.status === 'reserved' ? Math.max(0, Math.round((Date.parse(m.hold_until) - Date.now()) / 3600e3)) : 0;
   const payBox = m.status === 'active' ? `<span class="pill ok">Active</span> paid ${h((m.paid_at || '').slice(0, 10))}. ${m.expires_at ? (isExpired(m) ? '<span class="pill bad">Expired</span> on ' : 'Valid until ') + h(m.expires_at.slice(0, 10)) + '.' : ''}` :
     `<span class="pill bad">Waiting for payment</span><br><b>${tr('Amount to pay')}: US$${payAmt}</b>${pendOrder && pendOrder.amount > m.price ? `<br><span class="mut">${tr('Number price')} US$${m.price} + ${tr('shipping')} US$${Math.round((pendOrder.amount - m.price) * 100) / 100}</span>` : ''}<br>${kon && order ? `<form method="post" action="/pay/kashier"><button>Pay US$${payAmt} by card</button></form><p class="mut">You go to Kashier's secure page to pay, then come back here. Your number is activated automatically once Kashier confirms the payment.</p>` : PAY_URL ? `<form method="post" action="/pay/go"><button>Pay US$${m.price} now</button></form><p class="mut">After you pay, the club confirms the payment and your number is activated.</p>` : `<span class="notice">Online card payment is not switched on yet. Contact the club and your number will be activated once payment is confirmed.</span>`}`;
@@ -1054,8 +1059,8 @@ cv.toBlob(function(b){var a=document.createElement('a');a.href=URL.createObjectU
   const hasVer = !!u2.verified, verPend = !u2.verified && u2.verify_status === 'pending';
   const nsRows = m.status === 'active' ? [
     [1, 'Payment confirmed', `<span>Your number is active.</span> <span>Paid</span>: US$${m.price}${m.paid_at ? ', ' + h(m.paid_at.slice(0, 10)) : ''}`, ''],
-    [null, 'Download your print file', 'Choose your size and download the PDF (most print shops), PNG or SVG. It has your number and your QR code.', '#dl'],
-    [null, 'Print your sticker', 'Take the file to any print shop. Print at 100% scale, on weatherproof vinyl.', '/print-guide'],
+    [null, 'Download your print file', ordK === 'digital' ? 'Choose your size and download the PDF (most print shops), PNG or SVG. It has your number and your QR code.' : tr('Your print file stays available: choose your size and download the PDF, PNG or SVG.'), '#dl'],
+    [null, ordK === 'digital' ? 'Print your sticker' : tr('Your vinyl stickers are posted'), ordK === 'digital' ? 'Take the file to any print shop. Print at 100% scale, on weatherproof vinyl.' : `${tr(ordK === 'ems' ? '3 vinyl stickers by EMS express, posted from' : '3 vinyl stickers by registered air mail, posted from')} ${originLabel(ordOrg)}.`, '/print-guide'],
     [null, 'Stick it on the rear window of your car', 'Clean the glass first and put it inside or outside as the print guide says. Check the rules for car windows in your country.', '/print-guide'],
     [hasVer ? 1 : verPend ? 2 : 0, 'Verify your account', 'Your sticker is already active and genuine. This step is optional: upload a photo of you next to your car and the club adds the Verified badge to your public page.', '#ver'],
     [gen.length ? 1 : 0, 'Upload photos of your car', 'Front, side, rear and engine bay, taken live with your camera.', '#photos'],
