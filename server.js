@@ -1238,6 +1238,7 @@ route('POST', '/report', async (c) => {
   if (!throttle('rp' + c.req.socket.remoteAddress, 8, 3600e3)) return html(c.res, page('Slow down', '<h1>Too many reports</h1>', c.user), 429);
   const f = await form(c.req); const n = parseInt(f.number, 10) || null; const m = n ? q1('SELECT id FROM members WHERE number=?', n) : null;
   if (f.message?.trim()) run('INSERT INTO reports(number,member_id,message,contact) VALUES(?,?,?,?)', n, m?.id || null, f.message.trim().slice(0, 800), (f.contact || '').slice(0, 80));
+  if (f.message?.trim()) { const to = [...new Set([ADMIN_EMAIL, CONTACT_EMAIL].filter(Boolean))]; const body = `A fake sticker was reported on the site.\n\nNumber: ${n ? '#' + fmtNum(n) : 'unknown code'}\nMessage: ${f.message.trim().slice(0, 800)}\nContact given: ${(f.contact || '').trim().slice(0, 80) || 'none'}\nReported: ${new Date().toISOString()}\nAdmin: ${BASE}/admin`; for (const a of to) sendMail(a, `Fake sticker report${n ? ' #' + fmtNum(n) : ''}`, body).catch(() => {}); }
   html(c.res, page('Report sent', '<h1>Report received</h1><p>Thank you. The club will look into it.</p><p><a href="/">Home</a></p>', c.user));
 });
 route('GET', '/verify', async (c) => {
