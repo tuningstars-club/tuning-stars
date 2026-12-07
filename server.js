@@ -120,6 +120,11 @@ const tier2Price = () => getSet('tier2_price', 25);
 const stdPrice = () => getSet('standard_price', 12);
 const addYear = d => { const x = new Date(d); x.setUTCFullYear(x.getUTCFullYear() + 1); return x.toISOString(); };
 const isExpired = m => !!(m.expires_at && m.expires_at < new Date().toISOString());
+if (!q1(`SELECT 1 FROM settings WHERE key='demo_purged_v1'`)) {
+  let demoN = 0; for (const r of q('SELECT id FROM members WHERE is_seed=1')) if (seedDelete(r.id)) demoN++;
+  run(`INSERT INTO settings(key,value) VALUES('demo_purged_v1',?)`, String(demoN));
+  console.log('demo purge: removed ' + demoN + ' seeded cars');
+}
 if (!q1(`SELECT 1 FROM settings WHERE key='legacy_v2'`)) {
   for (const m of q(`SELECT id,paid_at FROM members WHERE status='active' AND expires_at IS NULL`)) run('UPDATE members SET expires_at=? WHERE id=?', addYear(m.paid_at || new Date().toISOString()), m.id);
   run(`UPDATE users SET verified=1, verify_status='verified' WHERE id IN (SELECT user_id FROM members WHERE status='active') AND coalesce(verified,0)=0`);
@@ -1343,19 +1348,12 @@ f.onchange=function(){var fl=f.files&&f.files[0];if(!fl)return;var im=new Image(
 route('GET', '/leaderboard', async (c) => {
   const cat = CATS.includes(c.url.searchParams.get('cat')) ? c.url.searchParams.get('cat') : null;
   const cs = lbCountries(); const cnt = Object.fromEntries(cs.map(x => [x.c.toLowerCase(), x.n]));
-  const pc = c.url.searchParams.get('country'); let cq = (pc || '').trim().toLowerCase(), auto = false, detected = null;
-  if (pc === null) {
-    const iso = String(c.req.headers['cf-ipcountry'] || '').toUpperCase();
-    if (/^[A-Z]{2}$/.test(iso) && iso !== 'XX' && iso !== 'T1') { try { detected = new Intl.DisplayNames(['en'], { type: 'region' }).of(iso); } catch { /* ignore */ } }
-    if (!detected && c.user) detected = q1('SELECT country FROM users WHERE id=?', c.user.id)?.country || null;
-    const hit = detected && COUNTRIES.find(x => x.toLowerCase() === detected.toLowerCase());
-    if (hit && cnt[hit.toLowerCase()]) { cq = hit.toLowerCase(); auto = true; }
-  }
+  const pc = c.url.searchParams.get('country'); const cq = (pc || 'all').trim().toLowerCase();
   const country = cq === 'all' ? null : (COUNTRIES.find(x => x.toLowerCase() === cq) || null);
   const rows = withPlaces(lbRows(cat, country), cat);
   const link = (cat2, co2) => '/leaderboard?' + [cat2 ? 'cat=' + encodeURIComponent(cat2) : '', 'country=' + encodeURIComponent(co2 || 'all')].filter(Boolean).join('&');
   html(c.res, page('Leaderboard', `<h1>${tr('Leaderboard')}${country ? ' - ' + h(countryLabel(country)) : ' - ' + tr('Worldwide')}</h1><p>${['', ...CATS].map(x => `<a class="pill ${(x || null) === cat ? 'ok' : ''}" style="text-decoration:none;margin:2px" href="${link(x, country)}">${x || tr('Overall')}</a>`).join(' ')}</p>
-<form method="get" action="/leaderboard" class="card" style="padding:10px 14px"><label>${tr('Where:')}</label>${cat ? `<input type="hidden" name="cat" value="${h(cat)}">` : ''}<select name="country" onchange="this.form.submit()"><option value="all"${!country ? ' selected' : ''}>${tr('Worldwide')}</option>${COUNTRIES.map(x => `<option value="${h(x)}"${country === x ? ' selected' : ''}>${h(countryLabel(x))}${cnt[x.toLowerCase()] ? ' (' + cnt[x.toLowerCase()] + ')' : ''}</option>`).join('')}</select> <noscript><button class="btn" type="submit">OK</button></noscript>${auto ? `<p class="mut" style="margin:6px 0 0">${tr('Showing your country, detected automatically. Pick Worldwide to see everyone.')}</p>` : ''}</form>
+<form method="get" action="/leaderboard" class="card" style="padding:10px 14px"><label>${tr('Where:')}</label>${cat ? `<input type="hidden" name="cat" value="${h(cat)}">` : ''}<select name="country" onchange="this.form.submit()"><option value="all"${!country ? ' selected' : ''}>${tr('Worldwide')}</option>${COUNTRIES.map(x => `<option value="${h(x)}"${country === x ? ' selected' : ''}>${h(countryLabel(x))}${cnt[x.toLowerCase()] ? ' (' + cnt[x.toLowerCase()] + ')' : ''}</option>`).join('')}</select> <noscript><button class="btn" type="submit">OK</button></noscript></form>
 ${rows.length ? `<table><tr><th>#</th><th></th><th>${tr('Car')}</th><th>${cat ? tr('Best mod') : tr('Score')}</th></tr>${rows.map((m, i) => `<tr><td>${m.place}${m.tied ? '=' : ''}</td><td>${cover(m)}</td><td><a class="num" href="/v/${m.token}">${fmtNum(m.number)}</a><br>${h(carTitle(m))}<br><span class="mut">${flagImgTag(m.country, 'width:20px;height:auto;vertical-align:-3px;border-radius:2px;margin-right:3px')}${owner(m)}${m.city ? ', ' + h(m.city) : ''}${m.country ? ', ' + h(m.country) : ''}</span></td><td class="score">${cat ? m.cscore : sc(m.overall)}${cat ? `<br><span class="mut" style="font-size:12px;font-weight:400">${h(m.ctitle)}</span>` : `<br><span style="color:#ffc400;font-size:13px">${starsHtml(m.overall)}</span>`}</td></tr>`).join('')}</table>` : `<div class="card" style="border-color:#ffc400"><h3>${tr('Founder numbers are open')}</h3><p class="mut">${(country || cat) ? tr('No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.') : tr('No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.')}</p><p><a class="btn" href="/numbers">${tr('Pick your number')}</a></p></div>`}<p class="notice">${t2('lb_note')} <a href="/ranking">${tr('How ranking works')}</a></p>`, c.user));
 });
 route('GET', '/print-guide', async (c) => {
@@ -2340,13 +2338,6 @@ route('POST', '/admin/hide/:id', async (c) => { if (!isAdmin(c.user)) { c.res.wr
 const queue = () => q(`SELECT m.* FROM members m LEFT JOIN ratings r ON r.member_id=m.id WHERE m.review_req IS NOT NULL AND (r.at IS NULL OR m.review_req > r.at) AND m.status='active' ORDER BY m.review_req`);
 const apiOk = req => { const t = process.env.ADMIN_API_TOKEN; const a = (req.headers.authorization || '').replace(/^Bearer /, ''); return t && t.length >= 16 && a.length === t.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(t)); };
 const jres = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-route('POST', '/admin/seed/purge', async (c) => { // temporary: removes every demo (seeded) car and its records
-  if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
-  const before = q('SELECT number FROM members WHERE is_seed=1').map(r => r.number).sort((a, b) => a - b);
-  let k = 0; for (const r of q('SELECT id FROM members WHERE is_seed=1')) if (seedDelete(r.id)) k++;
-  const activeNow = q("SELECT number FROM members WHERE status='active' AND hidden=0 ORDER BY number").map(r => r.number);
-  jres(c.res, 200, { deleted: k, numbers: before, seeds_left: q1('SELECT count(*) n FROM members WHERE is_seed=1').n, seed_users_left: q1('SELECT count(*) n FROM users WHERE is_seed=1').n, active_members: activeNow.length, active_numbers: activeNow });
-});
 route('GET', '/api/review-queue', async (c) => {
   if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
   jres(c.res, 200, { rubric: RUBRIC, items: queue().map(m => ({ member_id: m.id, number: m.number, car: carTitle(m), mods: q('SELECT id,title,category,description FROM mods WHERE member_id=?', m.id).map(x => ({ ...x, photos: q('SELECT id,created FROM photos WHERE mod_id=?', x.id).map(p => `${BASE}/img/${p.id}`) })), car_photos: q('SELECT id,created FROM photos WHERE member_id=? AND mod_id IS NULL', m.id).map(p => `${BASE}/img/${p.id}`) })) });
