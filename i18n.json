@@ -723,7 +723,12 @@
   "The club has just started. The first numbers are open to founders: take one and your car opens the board.": "النادي لسه في أوله. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
   "No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.": "لا توجد سيارات مقيّمة بعد. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
   "No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.": "لا توجد سيارات مقيّمة هنا بعد. الأرقام الأولى مفتوحة للمؤسسين: خد رقم، وعربيتك هي اللي تفتح اللوحة.",
-  "Follow the club on Facebook": "تابع النادي على فيسبوك"
+  "Follow the club on Facebook": "تابع النادي على فيسبوك",
+  "Transfer - Backfire Stars": "نقل الرقم - Backfire Stars",
+  "Forgot password - Backfire Stars": "نسيت كلمة المرور - Backfire Stars",
+  "Reset - Backfire Stars": "إعادة تعيين كلمة المرور - Backfire Stars",
+  "Link not found - Backfire Stars": "الرابط غير موجود - Backfire Stars",
+  "Membership ended - Backfire Stars": "انتهت العضوية - Backfire Stars"
  },
  "fr": {
   "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -1474,6 +1479,10 @@
   "The club has just started. The first numbers are open to founders: take one and your car opens the board.": "Le club vient de démarrer. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
   "No car has been rated yet. The first numbers are open to founders: take one and your car opens the board.": "Aucune voiture n'a encore été notée. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
   "No car has been rated here yet. The first numbers are open to founders: take one and your car opens the board.": "Aucune voiture n'a encore été notée ici. Les premiers numéros sont ouverts aux fondateurs : prenez-en un et votre voiture ouvre le classement.",
-  "Follow the club on Facebook": "Suivez le club sur Facebook"
+  "Follow the club on Facebook": "Suivez le club sur Facebook",
+  "Transfer - Backfire Stars": "Transfert - Backfire Stars",
+  "Reset - Backfire Stars": "Réinitialiser le mot de passe - Backfire Stars",
+  "Link not found - Backfire Stars": "Lien introuvable - Backfire Stars",
+  "Membership ended - Backfire Stars": "Adhésion terminée - Backfire Stars"
  }
 }
