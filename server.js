@@ -123,7 +123,7 @@ const isExpired = m => !!(m.expires_at && m.expires_at < new Date().toISOString(
 if (!q1(`SELECT 1 FROM settings WHERE key='demo_purged_v2'`)) {
   let demoN2 = 0;
   for (const m of q('SELECT id, user_id FROM members WHERE number IN (48272,48273,48275)')) {
-    for (const t of ['photos', 'mods', 'ratings', 'orders', 'transfers', 'reports', 'adjustments']) run(`DELETE FROM ${t} WHERE member_id=?`, m.id);
+    for (const t of ['photos', 'mods', 'ratings', 'orders', 'transfers', 'reports', 'adjustments']) { try { run(`DELETE FROM ${t} WHERE member_id=?`, m.id); } catch (e) { /* table not created yet */ } }
     run('DELETE FROM members WHERE id=?', m.id);
     if (m.user_id && !q1('SELECT 1 x FROM members WHERE user_id=?', m.user_id)) run('DELETE FROM users WHERE id=?', m.user_id);
     demoN2++;
