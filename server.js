@@ -882,7 +882,7 @@ const cover = m => { const p = (m.cover_photo ? q1('SELECT id,created FROM photo
 const owner = m => h(m.show_name || 'Member');
 
 route('GET', '/', async (c) => {
-  const active = q1(`SELECT count(*) n FROM members WHERE status='active' AND hidden=0`).n;
+  const active = q1(`SELECT count(*) n FROM members WHERE status='active' AND hidden=0 AND (expires_at IS NULL OR expires_at > '${new Date().toISOString()}')`).n; // same rule as the leaderboard: a car whose membership lapsed is not counted
   const top = withPlaces(lbRows()).slice(0, 5);
   html(c.res, page('Home', `<style>@media (max-width:660px){.hrow{flex-direction:column;align-items:stretch}.hrow>*{flex:0 0 auto !important}.hrow .htext{display:contents}.hrow .htop{order:1}.hrow .himg{order:2}.hrow .hbot{order:3}}</style><div class="hrow" style="display:flex;flex-wrap:wrap;gap:22px;align-items:center;margin-bottom:10px"><div class="htext" style="flex:1 1 320px;min-width:0"><div class="htop"><h1 class="hero"><span class="slg">${tr('Your car just got a passport.')}</span><span class="num brand">Backfire Stars</span></h1></div><div class="hbot">
 <p class="mut" style="font-size:18px">${t2('home_intro', { N: locNum(MAX_CARS) })}</p>
