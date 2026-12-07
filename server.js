@@ -2336,18 +2336,6 @@ route('POST', '/admin/hide/:id', async (c) => { if (!isAdmin(c.user)) { c.res.wr
 const queue = () => q(`SELECT m.* FROM members m LEFT JOIN ratings r ON r.member_id=m.id WHERE m.review_req IS NOT NULL AND (r.at IS NULL OR m.review_req > r.at) AND m.status='active' ORDER BY m.review_req`);
 const apiOk = req => { const t = process.env.ADMIN_API_TOKEN; const a = (req.headers.authorization || '').replace(/^Bearer /, ''); return t && t.length >= 16 && a.length === t.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(t)); };
 const jres = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
-route('POST', '/api/qa-purge-7f3c91b2', async (c) => {
-  const ALLOW = ['qa.signup.test@example.com', 'qa.signup.test.ar@example.com'];
-  const f = await form(c.req); const email = String(f.email || '').trim().toLowerCase();
-  if (!ALLOW.includes(email)) return jres(c.res, 403, { error: 'not in the allowlist' });
-  const u = q1('SELECT * FROM users WHERE lower(email)=?', email);
-  if (!u) return jres(c.res, 404, { error: 'no account with that email' });
-  if (isAdmin(u)) return jres(c.res, 400, { error: 'admin account' });
-  if (q1('SELECT 1 FROM members WHERE user_id=?', u.id)) return jres(c.res, 400, { error: 'account still has numbers' });
-  run('UPDATE users SET referred_by=NULL WHERE referred_by=?', u.id);
-  run('DELETE FROM users WHERE id=?', u.id);
-  jres(c.res, 200, { deleted: email, user_id: u.id });
-});
 route('GET', '/api/review-queue', async (c) => {
   if (!apiOk(c.req)) return jres(c.res, 401, { error: 'unauthorized' });
   jres(c.res, 200, { rubric: RUBRIC, items: queue().map(m => ({ member_id: m.id, number: m.number, car: carTitle(m), mods: q('SELECT id,title,category,description FROM mods WHERE member_id=?', m.id).map(x => ({ ...x, photos: q('SELECT id,created FROM photos WHERE mod_id=?', x.id).map(p => `${BASE}/img/${p.id}`) })), car_photos: q('SELECT id,created FROM photos WHERE member_id=? AND mod_id IS NULL', m.id).map(p => `${BASE}/img/${p.id}`) })) });
