@@ -714,7 +714,8 @@
   "EMS express adds US$56 for Africa and Europe, or US$65 for Asia. Delivery takes 1 to 2 weeks, and it is not offered in the Gulf.": "EMS السريع يضيف US$56 لأفريقيا وأوروبا، أو US$65 لآسيا. مدة التوصيل من أسبوع إلى أسبوعين، وغير متاح في الخليج.",
   "Numbers 12 to 100 are a higher price tier (US$25 for the first year), except #11 and the very special numbers. Prices shown on the site are in US dollars and may change for new members.": "الأرقام من 12 إلى 100 في فئة سعر أعلى (US$25 للسنة الأولى)، ما عدا #11 والأرقام المميزة جدًا. الأسعار المعروضة في الموقع بالدولار الأمريكي وقد تتغير للأعضاء الجدد.",
   "Very special numbers (repeated digits like 22, 33 ... 99, 222, 5555 and so on, plus 100, 1000, 777, 1234 and 786) cost US$1,000 for the first year.": "الأرقام المميزة جدًا (أرقام مكررة مثل 22، 33 ... 99، 222، 5555 وما شابه، بالإضافة إلى 100 و1000 و777 و1234 و786) تكلف US$1,000 للسنة الأولى.",
-  "Every tier price is the price for the first year. Renewing after that costs US$12 a year for every number, whatever its tier.": "سعر كل فئة يُدفع مرة واحدة عن السنة الأولى، والتجديد بعدها US$12 في السنة لكل رقم أيًا كانت فئته."
+  "Every tier price is the price for the first year. Renewing after that costs US$12 a year for every number, whatever its tier.": "سعر كل فئة يُدفع مرة واحدة عن السنة الأولى، والتجديد بعدها US$12 في السنة لكل رقم أيًا كانت فئته.",
+  "Use the Contact us page: the form sends your message to the club and the club answers the email you give there. The club's own address is not published on the site.": "استخدم صفحة اتصل بنا: النموذج يرسل رسالتك إلى النادي والنادي يرد على الإيميل الذي تكتبه فيه. عنوان النادي غير منشور على الموقع."
  },
  "fr": {
   "Number (1 - 250,000 worldwide)": "Numéro (de 1 à 250 000, dans le monde)",
@@ -1457,6 +1458,7 @@
   "EMS express adds US$56 for Africa and Europe, or US$65 for Asia. Delivery takes 1 to 2 weeks, and it is not offered in the Gulf.": "EMS express ajoute US$56 pour l'Afrique et l'Europe, ou US$65 pour l'Asie. Livraison en 1 à 2 semaines, et ce n'est pas proposé dans le Golfe.",
   "Numbers 12 to 100 are a higher price tier (US$25 for the first year), except #11 and the very special numbers. Prices shown on the site are in US dollars and may change for new members.": "Les numéros 12 à 100 forment une tranche de prix plus élevée (US$25 la première année), sauf le n° 11 et les numéros très spéciaux. Les prix affichés sur le site sont en dollars US et peuvent changer pour les nouveaux membres.",
   "Very special numbers (repeated digits like 22, 33 ... 99, 222, 5555 and so on, plus 100, 1000, 777, 1234 and 786) cost US$1,000 for the first year.": "Les numéros très spéciaux (chiffres répétés comme 22, 33 ... 99, 222, 5555, etc., plus 100, 1000, 777, 1234 et 786) coûtent US$1 000 la première année.",
-  "Every tier price is the price for the first year. Renewing after that costs US$12 a year for every number, whatever its tier.": "Chaque prix de tranche est celui de la première année. Le renouvellement ensuite coûte US$12 par an et par numéro, quelle que soit la tranche."
+  "Every tier price is the price for the first year. Renewing after that costs US$12 a year for every number, whatever its tier.": "Chaque prix de tranche est celui de la première année. Le renouvellement ensuite coûte US$12 par an et par numéro, quelle que soit la tranche.",
+  "Use the Contact us page: the form sends your message to the club and the club answers the email you give there. The club's own address is not published on the site.": "Utilisez la page Contact us : le formulaire envoie votre message au club et le club répond à l'email que vous y indiquez. L'adresse du club n'est pas publiée sur le site."
  }
 }
